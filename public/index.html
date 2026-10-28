@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1019">
+  <meta name="description" content="Axiom local-first prediction market paper trading simulator">
+  <title>Axiom — Paper Trading Terminal</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">Λ</div><div><strong>axiom<span>.</span></strong><small>TRADING SYSTEMS</small></div></div>
+      <div class="nav-label">WORKSPACE</div>
+      <nav aria-label="Primary navigation">
+        <button class="nav-item active" data-view="overview"><b>◫</b> Overview</button>
+        <button class="nav-item" data-view="markets"><b>⌁</b> Market scanner</button>
+        <button class="nav-item" data-view="positions"><b>▤</b> Positions</button>
+        <button class="nav-item" data-view="orders"><b>⇄</b> Order history</button>
+        <button class="nav-item" data-view="activity"><b>≡</b> Activity log</button>
+        <button class="nav-item" data-view="risk"><b>⬡</b> Risk controls</button>
+      </nav>
+      <div class="side-bottom"><div class="side-card"><small>ENVIRONMENT</small><strong>● PAPER SANDBOX</strong><p>Synthetic quotes, virtual funds, local storage.</p></div><div class="version">AXIOM / LOCAL BUILD 1.0<br>No external connections</div></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">AXIOM / CONTROL CENTER</div><h1 id="page-title">Overview</h1></div>
+        <div class="top-actions"><span class="badge" id="bot-badge">● BOT STOPPED</span><button class="button primary" data-action="toggle-bot" id="bot-toggle">▶ Start bot</button><button class="button danger" data-action="emergency">Emergency stop</button></div>
+      </header>
+      <div class="banner"><span class="banner-icon">✓</span><div><strong>Paper trading only — real-money execution disabled</strong><small>All market data, liquidity, forecasts and performance in this build are simulated. The bot runs only while this page is open.</small></div></div>
+      <div id="content"></div>
+      <footer>AXIOM PAPER TERMINAL · Synthetic market data · Virtual funds · Local browser persistence · No live orders</footer>
+    </main>
+  </div>
+  <div id="modal" class="modal" hidden></div>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
