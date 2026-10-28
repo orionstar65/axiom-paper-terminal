@@ -9,7 +9,14 @@ const json=(data,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Con
 function numberParam(value){if(value===null||value===undefined||value==='')return NaN;return Number(value)}
 function pathOf(request){return new URL(request.url).pathname.replace(/^\/api\/?/,'');}
 async function input(req){try{const text=await req.text();if(text.length>12000)throw Error('Payload exceeds 12KB');return text?JSON.parse(text):{};}catch(e){throw Object.assign(new Error('Invalid or oversized JSON payload'),{status:400})}}
-function checkOrigin(req){const origin=req.headers.get('origin');if(origin&&origin!==new URL(req.url).origin)throw Object.assign(new Error('Cross-origin mutation blocked'),{status:403});}
+function checkOrigin(req){
+  const origin=req.headers.get('origin');
+  if(!origin)return;
+  const host=(req.headers.get('x-forwarded-host')||req.headers.get('host')||'').split(',')[0].trim();
+  let originHost='';
+  try{originHost=new URL(origin).host;}catch{throw Object.assign(new Error('Cross-origin mutation blocked'),{status:403});}
+  if(!host||originHost!==host)throw Object.assign(new Error('Cross-origin mutation blocked'),{status:403});
+}
 const csvCell=x=>'"'+String(x??'').replaceAll('"','""')+'"';
 async function exportCSV(resource){
   const columns=resource==='orders'?[['created_at','Timestamp'],['action','Action'],['market_id','Market'],['side','Side'],['source','Source'],['requested_amount','Requested USD'],['filled_notional','Filled USD'],['shares','Shares'],['avg_price','Price'],['fee','Fee USD'],['realized_pnl','Realized P&L'],['partial','Partial']]:[['created_at','Timestamp'],['kind','Type'],['message','Message'],['metadata','Metadata']];
