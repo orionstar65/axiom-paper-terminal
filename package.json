@@ -1,14 +1,26 @@
 {
-  "name": "axiom-paper-terminal",
+  "name": "axiom-monorepo",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Local-first prediction market paper trading simulator",
-  "engines": {"node": ">=20"},
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "start": "node server.mjs",
-    "dev": "node server.mjs",
-    "test": "node --test tests/*.test.mjs",
-    "check": "node --check server.mjs && node --check src/engine.mjs && node --check public/app.js"
+    "dev": "npm run dev --workspace=@axiom/web",
+    "build": "npm run build --workspace=@axiom/web",
+    "start": "npm run start --workspace=@axiom/web",
+    "test": "node --test packages/core/test/*.test.mjs packages/polymarket/test/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "db:migrate": "node --env-file=apps/web/.env.local scripts/migrate.mjs",
+    "db:migrate:env": "node --env-file=.env scripts/migrate.mjs",
+    "worker": "node --env-file=apps/web/.env.local scripts/worker.mjs",
+    "worker:env": "node --env-file=.env scripts/worker.mjs",
+    "test:db": "node --env-file=apps/web/.env.local --test packages/db/src/schema.test.mjs",
+    "smoke": "node --env-file=apps/web/.env.local scripts/smoke.mjs"
   }
 }

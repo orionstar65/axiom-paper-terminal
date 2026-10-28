@@ -1,0 +1,18 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {DEFAULT_RISK,validateRisk,fillBuy,fillSell,netEdgePP,validateBuy,validQuote,markPosition} from '../src/index.mjs';
+const now=Date.now(),book={timestamp:now,bestBid:.49,bestAsk:.50,asks:[{price:.5,size:100}],bids:[{price:.49,size:100}]};
+const market={id:'123',active:true,closed:false,volume24h:100000,endDate:new Date(now+10*86400000).toISOString(),category:'Other'};
+const args={account:{cash:10000,emergency:false},risk:DEFAULT_RISK,market,book,side:'YES',stake:50,positions:[],buysLastHour:0,dailyRealized:0,now};
+test('risk settings validated',()=>{assert.deepEqual(validateRisk(DEFAULT_RISK),[]);assert.ok(validateRisk({...DEFAULT_RISK,maxStake:-2}).length)});
+test('buy book walk weighted fill',()=>{const a=fillBuy([{price:.65,size:10},{price:.5,size:30}],25);assert.equal(a.shares,40);assert.equal(a.notional,21.5);assert.equal(a.partial,true)});
+test('sell book walk and partial fill',()=>{const a=fillSell([{price:.44,size:5},{price:.52,size:3}],10);assert.equal(a.shares,8);assert.equal(a.partial,true);assert.ok(Math.abs(a.proceeds-3.76)<1e-8)});
+test('valid fresh quote',()=>assert.equal(validQuote(book,DEFAULT_RISK,now),null));
+test('reject stale quote',()=>assert.match(validQuote({...book,timestamp:now-61000},DEFAULT_RISK,now),/stale/));
+test('reject crossed book',()=>assert.match(validQuote({...book,bestBid:.52},DEFAULT_RISK,now),/crossed/));
+test('risk blocks emergency orders',()=>assert.match(validateBuy({...args,account:{cash:10000,emergency:true}}),/Emergency/));
+test('risk blocks reserve breach',()=>assert.match(validateBuy({...args,account:{cash:520,emergency:false}}),/reserve/));
+test('risk blocks order limit',()=>assert.match(validateBuy({...args,buysLastHour:4}),/Hourly/));
+test('risk blocks loss limit',()=>assert.match(validateBuy({...args,dailyRealized:-160}),/loss/));
+test('bot requires user forecast',()=>assert.match(validateBuy({...args,source:'BOT'}),/forecast/));
+test('bot edge comes only from user forecast',()=>{assert.equal(netEdgePP(.7,'YES',.5,DEFAULT_RISK),19.75);assert.equal(validateBuy({...args,source:'BOT',forecast:{fairYes:.8}}),null)});
+test('marking positions includes estimated exit fee',()=>{const m=markPosition({shares:100,costBasis:50},.6,50);assert.equal(m.value,59.7);assert.ok(Math.abs(m.unrealized-9.7)<1e-8)});

@@ -1,0 +1,10 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {arr,normalizeMarket,normalizeBook,parseBookTimestamp,discoverMarkets} from '../src/index.mjs';
+const raw={id:42,question:'Will Bitcoin reach a hypothetical price?',active:true,closed:false,endDate:'2030-01-01',outcomes:'["Yes","No"]',clobTokenIds:'["123456789012345","987654321098765"]',volume24hr:100000};
+test('JSON-encoded Gamma arrays',()=>assert.deepEqual(arr('["Yes","No"]'),['Yes','No']));
+test('normalizes binary markets and token mapping',()=>{const m=normalizeMarket(raw);assert.equal(m.yesTokenId,'123456789012345');assert.equal(m.category,'Crypto')});
+test('rejects unsupported/multiway market',()=>assert.equal(normalizeMarket({...raw,outcomes:'["A","B"]'}),null));
+test('parse millisecond or seconds CLOB timestamp',()=>{assert.equal(parseBookTimestamp('1700000000000'),1700000000000);assert.equal(parseBookTimestamp('1700000000'),1700000000000)});
+test('book levels sorted and token matching',()=>{const b=normalizeBook({asset_id:'123456789012345',timestamp:'1700000000000',bids:[{price:'0.40',size:'50'},{price:'0.45',size:'30'}],asks:[{price:'0.55',size:'20'},{price:'0.51',size:'100'}]},'123456789012345');assert.equal(b.bestBid,.45);assert.equal(b.bestAsk,.51);assert.equal(b.askDepthUSD,62)});
+test('rejects mismatched book',()=>assert.throws(()=>normalizeBook({asset_id:'WRONG'},'123456789012345'),/mismatch/));
+test('discoverMarkets reads public Gamma and normalizes',async()=>{const fetchFn=async()=>({ok:true,json:async()=>[raw]});const all=await discoverMarkets({fetchFn,pages:1});assert.equal(all.length,1);assert.equal(all[0].id,'42')});

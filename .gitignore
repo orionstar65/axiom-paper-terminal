@@ -1,7 +1,10 @@
 node_modules/
-.DS_Store
+.next/
+*.log
 .env
 .env.*
-*.log
+!.env.example
+!apps/web/.env.example
+apps/web/.env.local
+.DS_Store
 coverage/
-dist/

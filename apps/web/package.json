@@ -1,0 +1,22 @@
+{
+  "name": "@axiom/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "node --check app/api/'[...path]'/route.js"
+  },
+  "dependencies": {
+    "next": "^15.5.28",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "lucide-react": "^0.468.0",
+    "@axiom/core": "1.0.0",
+    "@axiom/polymarket": "1.0.0",
+    "@axiom/db": "1.0.0",
+    "@axiom/engine": "1.0.0"
+  }
+}

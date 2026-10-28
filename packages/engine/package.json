@@ -1,0 +1,1 @@
+{"name":"@axiom/engine","version":"1.0.0","type":"module","main":"./src/index.mjs","exports":"./src/index.mjs","dependencies":{"@axiom/core":"1.0.0","@axiom/db":"1.0.0","@axiom/polymarket":"1.0.0"}}

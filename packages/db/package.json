@@ -1,0 +1,1 @@
+{"name":"@axiom/db","version":"1.0.0","type":"module","main":"./src/index.mjs","exports":"./src/index.mjs","dependencies":{"pg":"^8.14.1","@axiom/core":"1.0.0"}}
