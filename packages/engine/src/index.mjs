@@ -114,6 +114,8 @@ export async function settleVerifiedMarket(marketId){
     }
     await client.query('DELETE FROM positions WHERE account_id=1 AND market_id=$1',[marketId]);
     await client.query('UPDATE markets SET closed=true,active=false WHERE id=$1',[marketId]);
+    await client.query("INSERT INTO ai_event_labels(market_id,resolved_yes,source) VALUES($1,$2,$3) ON CONFLICT(market_id) DO NOTHING",
+      [marketId,winner==='YES','Polymarket Gamma definitive 1/0 after settlement']);
     await activity(client,'settle',`Gamma-verified paper settlement: ${marketId}, ${winner} won`,{winner,orderIds:orders});
     return {ok:true,winner,orderIds:orders};
   });

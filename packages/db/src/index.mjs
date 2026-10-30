@@ -37,6 +37,12 @@ export async function saveQuote(marketId,side,book){
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,now())
     ON CONFLICT(market_id,side) DO UPDATE SET token_id=EXCLUDED.token_id,best_bid=EXCLUDED.best_bid,best_ask=EXCLUDED.best_ask,bid_depth_usd=EXCLUDED.bid_depth_usd,ask_depth_usd=EXCLUDED.ask_depth_usd,book_hash=EXCLUDED.book_hash,book_timestamp=EXCLUDED.book_timestamp,fetched_at=now()`,
     [book.tokenId,marketId,side,Number.isFinite(book.bestBid)?book.bestBid:null,Number.isFinite(book.bestAsk)?book.bestAsk:null,book.bidDepthUSD,book.askDepthUSD,book.hash,Number.isFinite(book.timestamp)?new Date(book.timestamp):null]);
+  if(Number.isFinite(book.timestamp)){
+    try{
+      await query("INSERT INTO market_book_history(market_id,side,best_bid,best_ask,bid_depth_usd,ask_depth_usd,book_timestamp,book_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",
+        [marketId,side,Number.isFinite(book.bestBid)?book.bestBid:null,Number.isFinite(book.bestAsk)?book.bestAsk:null,book.bidDepthUSD,book.askDepthUSD,new Date(book.timestamp),book.hash||'']);
+    }catch(err){console.warn('Market history capture failed',err.message)}
+  }
 }
 export async function listMarkets({search='',category='All',offset=0,limit=40}={}){
   const safeOffset=Math.max(0,Math.min(10000,Math.trunc(offset)||0));const safeLimit=Math.max(1,Math.min(80,Math.trunc(limit)||40));

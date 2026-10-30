@@ -28,7 +28,7 @@ export async function preparePaperAction(input){
      query("SELECT count(*)::int AS cnt FROM paper_orders WHERE account_id=1 AND action='BUY' AND created_at>now()-interval '1 hour'"),
      query("SELECT coalesce(sum(realized_pnl),0)::float8 AS total FROM paper_orders WHERE account_id=1 AND action IN ('CLOSE','SETTLE') AND created_at>=date_trunc('day',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'")
    ]);
-   const book={timestamp:Date.parse(q.book.timestamp),bestBid:q.book.bestBid,bestAsk:q.book.bestAsk};
+   const book={timestamp:Number(q.book.timestamp),bestBid:q.book.bestBid,bestAsk:q.book.bestAsk};
    const err=validateBuy({account:{cash:Number(accountResult.rows[0].cash),emergency:accountResult.rows[0].emergency},risk,market,book,side,stake,
      positions:positions.rows,buysLastHour:buys.rows[0].cnt,dailyRealized:day.rows[0].total,source:'MANUAL'});
    if(err)throw reject(err);
