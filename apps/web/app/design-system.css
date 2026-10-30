@@ -1,0 +1,145 @@
+/* AXIOM — Quiet professional terminal layout, 2026 redesign.
+   Loaded after existing layout tokens so legacy functionality remains intact. */
+:root{
+  color-scheme:dark;
+  --bg:#090e16;--sidebar:#0d141e;--panel:#121b27;--panel2:#182433;
+  --line:#263443;--line2:#35485a;--text:#eaf1f7;--muted:#a0afbe;
+  --faint:#718394;--mint:#6be5bb;--green:#67ddaa;--red:#fc8999;--amber:#ecc48e;--blue:#a7bffa;
+  --radius-card:14px;--radius-control:10px;
+}
+body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
+button,input,textarea,select{font-family:var(--sans)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.axiom-app-root{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh;min-width:0}
+.axiom-app-root>.shell{grid-column:1;grid-row:1;min-width:0}
+.shell{grid-template-columns:224px minmax(0,1fr);background:var(--bg)}
+.sidebar{gap:21px;padding:26px 14px 19px;background:#0d151f;border-right:1px solid #26313e}
+.logo{padding:1px 12px 15px;gap:10px;border-bottom:1px solid #222f3b}
+.logo-mark{width:37px;height:37px;border-radius:10px;background:#6be5bb;color:#0c2d26;box-shadow:none;font-size:27px}
+.logo-type{font-size:23px;letter-spacing:-.8px}
+.logo-caption{margin-top:5px;font-size:9px;letter-spacing:1.6px;color:#8a99a7}
+.sidebar-group-label{display:flex;align-items:center;gap:12px;padding:7px 13px 1px;color:#7c90a2;font-size:10px;letter-spacing:1.6px}
+.sidebar-group-rule{display:block;flex:1;height:1px;background:#233440}
+.navigation{gap:3px}
+.nav-link{font-size:13px;font-weight:600;min-height:42px;border-radius:9px;padding:10px 12px;color:#9cabba}
+.nav-link svg{width:17px;height:17px;opacity:.82}
+.nav-link:hover{background:#192838;color:#eaf1f7}
+.nav-link.selected{color:#a3f2d5;background:#19382e;border-color:#2a5746;box-shadow:inset 3px 0 0 #70e5bb}
+.side-status{border-radius:12px;background:#12231e;border-color:#29473c;padding:14px}
+.side-status p{font-size:11.5px;line-height:1.55;color:#9db4aa}
+.side-status .micro{font-size:10px;letter-spacing:1px}
+.env-state{font-size:12px;margin:9px 0}
+.side-footer{font-size:11px;color:#8093a5}
+.workspace{background:var(--bg);padding:29px clamp(22px,2.6vw,44px) 30px;min-width:0}
+.topbar{align-items:center;gap:20px;padding-bottom:23px;margin-bottom:20px;border-bottom:1px solid #23313f}
+.topbar h1{font-size:29px;line-height:1.16;letter-spacing:-1.05px;font-weight:650;margin:6px 0 0}
+.eyebrow{font-size:10px;letter-spacing:1.4px;color:#88a0ad}
+.toolbar{gap:8px;justify-content:flex-end}
+.button{border-radius:9px;font-size:12px;font-weight:700;padding:9px 12px;min-height:36px;background:#1a2734;border-color:#314250;box-shadow:none}
+.button:hover:not(:disabled){filter:brightness(1.12);transform:none}
+.button.primary{background:#66ddaf;color:#0d241d;border-color:#66ddaf}
+.button.danger{background:#32212b;border-color:#674250;color:#ffadb6}
+.button.outline{background:#111c28}
+.button.subtle{color:#a9bfcc}
+.ai-topbar-trigger{background:#18322e;border-color:#345c50;color:#9be9d0}
+.ai-topbar-trigger:hover{background:#24453b}
+.bot-pill{border-radius:9px;padding:9px 11px;background:#162331;border-color:#31404e;color:#a9bdca;font-size:11px}
+.simulation-banner{background:#111d25;border:1px solid #30443d;padding:11px 14px;border-radius:10px;margin-bottom:23px;min-height:57px}
+.simulation-banner strong{font-size:12px;font-weight:700;color:#d8e8df}
+.simulation-banner p{font-size:11.5px;margin:4px 0 0;color:#91aaa2;line-height:1.35}
+.simulation-banner .banner-icon{background:#193b2e;color:#70e4b6;height:32px;width:32px}
+.simulation-banner>.tag{font-size:10px;letter-spacing:1px;background:#18392c}
+.kpi-grid{gap:13px;margin-bottom:18px}
+.card{border:1px solid #283645;border-radius:var(--radius-card);background:#121d29;box-shadow:0 1px 0 rgba(255,255,255,.015)}
+.kpi{padding:18px 19px 16px;min-height:129px}
+.kpi-top{color:#a1b1bf;font-size:12px;font-weight:600}
+.kpi-icon{color:#8fa5b6}
+.kpi-value{font-size:27px;letter-spacing:-.95px;margin:19px 0 7px;font-weight:700}
+.kpi-sub{color:#8498a8;font-size:11.5px}
+.section-head{padding:21px 21px 15px;gap:10px}
+.section-head h3{font-size:16px;font-weight:700;letter-spacing:-.3px}
+.section-head p{font-size:11.5px;color:#859bad;line-height:1.55;max-width:560px}
+.overview-grid{grid-template-columns:minmax(0,1.6fr) minmax(292px,1fr);gap:15px;margin-bottom:15px}
+.overview-foot{gap:15px;margin-top:15px}
+.chart-top{padding:5px 21px;gap:12px}
+.chart-top strong{font-size:32px}
+.chart-wrap{padding:0 20px 15px}
+.engine-box{background:#152a26;border:1px solid #284a40;border-radius:10px}
+.engine-facts{margin:0 20px}
+.engine-facts>div{font-size:12px;border-bottom-color:#263747;padding:10px 0}
+.engine-facts b{font-weight:650}
+.engine-facts span{color:#96a7b6}
+.card .button-group{gap:7px}
+.table-scroll{overflow-x:auto;overscroll-behavior-inline:contain}
+table{width:100%;border-collapse:collapse}
+th{background:#14222e;color:#899eae;font-size:10px;font-weight:750;letter-spacing:.75px;padding:13px 17px;border-bottom-color:#293d4b}
+td{font-size:12px;padding:15px 17px;border-bottom-color:#25333e}
+tbody tr:hover{background:#1a2b38}
+.market-title{font-size:12.5px;font-weight:700;line-height:1.5}
+.tag{border-radius:6px;font-size:10px;letter-spacing:.2px;font-weight:700;padding:5px 8px}
+.tag.mint{background:#193c2d;border-color:#295740;color:#90ecc5}
+.table-foot{padding:14px 19px}
+.page-description{font-size:12.5px;line-height:1.65;color:#9aaebd;margin-bottom:18px}
+.page-note{font-size:11.5px;line-height:1.6;color:#8fa4b3}
+.risk-fields{gap:13px}
+.risk-layout{gap:16px}
+.field,.risk-input input,.search-box input{background:#0f1a25;border-color:#344657}
+.risk-input input{color:var(--text)}
+.modal-backdrop{background:rgba(3,8,15,.8);z-index:130}
+.market-modal{background:#121e2c;border-color:#3a4d5c;border-radius:17px;box-shadow:0 32px 105px #000d}
+.modal-columns section{background:#101c29;border-color:#2b3c4b}
+.modal-question{background:#15252b;border-color:#2d5047}
+.login-bg{background:radial-gradient(circle at 28% 20%,#1b494335,transparent 35%),#0a111a}
+.login-box{border-color:#344855;background:#121e2b;border-radius:20px;box-shadow:0 28px 100px #0008}
+.toast{z-index:150;bottom:20px;right:20px}
+.main-footer{color:#708394;font-size:11px;margin-top:38px;border-top:1px solid #24323f;padding-top:18px}
+
+/* Layout: preserve full market workspace; dock AI only when both panes fit comfortably. */
+@media(min-width:1480px){
+  .axiom-ai-open .axiom-app-root{grid-template-columns:minmax(0,1fr) var(--axiom-copilot-width,420px)}
+  .axiom-ai-open .axiom-app-root>.shell{grid-column:1}
+  .axiom-ai-open .shell{grid-template-columns:206px minmax(0,1fr)}
+  .axiom-ai-open .workspace{padding-left:24px;padding-right:24px}
+  .axiom-ai-open .overview-grid,.axiom-ai-open .overview-foot{grid-template-columns:1fr}
+  .axiom-ai-open .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .axiom-ai-open .risk-layout{grid-template-columns:1fr}
+  .axiom-ai-open .risk-right{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .axiom-ai-open .topbar{align-items:flex-start}
+}
+@media(max-width:1280px){
+  .shell{grid-template-columns:208px minmax(0,1fr)}
+  .workspace{padding:24px}
+  .sidebar{padding:22px 11px}
+  .overview-grid{grid-template-columns:minmax(0,1.35fr) minmax(270px,1fr)}
+}
+@media(max-width:1050px){
+  .overview-grid,.overview-foot,.risk-layout{grid-template-columns:1fr}
+  .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:750px){
+  .shell{display:block}
+  .sidebar{padding:14px 16px;position:relative;height:auto}
+  .sidebar .logo{border-bottom:0;padding:0}
+  .workspace{padding:20px 15px}
+  .topbar{margin-bottom:18px;padding-bottom:16px}
+  .topbar h1{font-size:27px}
+  .toolbar{justify-content:flex-start;gap:7px}
+  .toolbar .bot-pill{display:inline-flex}
+  .toolbar .ai-topbar-trigger{display:none}
+  .toolbar .button{flex:none}
+  .simulaton-banner{align-items:flex-start}
+  .kpi-grid{gap:10px}
+  .kpi{min-height:110px;padding:15px}
+  .kpi-value{font-size:23px}
+  .section-head{padding:16px}
+  td,th{padding:12px 14px}
+}
+@media(max-width:440px){
+  .kpi-value{font-size:22px}
+  .simulation-banner>.tag{display:none}
+  .toolbar .button{flex:1}
+  .topbar h1{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
