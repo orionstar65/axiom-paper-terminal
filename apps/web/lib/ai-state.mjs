@@ -51,14 +51,14 @@ export async function conversationMessages(id){
  if(!validId(id))throw bad('Invalid conversation ID');
  const {rows}=await query('SELECT id FROM ai_conversations WHERE id=$1 AND account_id=1',[id]);
  if(!rows.length)throw Object.assign(Error('Conversation not found'),{status:404});
- const messages=await query('SELECT id,role,content,source_refs,model,created_at FROM (SELECT * FROM ai_messages WHERE conversation_id=$1 ORDER BY id DESC LIMIT 60) s ORDER BY id ASC',[id]);
+ const messages=await query('SELECT id,role,content,source_refs,render_payload,model,created_at FROM (SELECT * FROM ai_messages WHERE conversation_id=$1 ORDER BY id DESC LIMIT 60) s ORDER BY id ASC',[id]);
  return messages.rows;
 }
-export async function addMessage(id,role,content,model='',sources=[]){
+export async function addMessage(id,role,content,model='',sources=[],renderPayload=null){
  if(!validId(id)||!['user','assistant'].includes(role)||typeof content!=='string'||!content.trim()||content.length>16000)
  throw bad('Invalid chat message');
- const r=await query('INSERT INTO ai_messages(conversation_id,role,content,model,source_refs) SELECT id,$2,$3,$4,$5::jsonb FROM ai_conversations WHERE id=$1 AND account_id=1 RETURNING id',
- [id,role,content,model,JSON.stringify(sources)]);
+ const r=await query('INSERT INTO ai_messages(conversation_id,role,content,model,source_refs,render_payload) SELECT id,$2,$3,$4,$5::jsonb,$6::jsonb FROM ai_conversations WHERE id=$1 AND account_id=1 RETURNING id',
+ [id,role,content,model,JSON.stringify(sources),JSON.stringify(renderPayload)]);
  if(!r.rowCount)throw Object.assign(Error('Conversation not found'),{status:404});
  await query('UPDATE ai_conversations SET updated_at=now(),title=CASE WHEN title=$2 THEN left($3,80) ELSE title END WHERE id=$1 AND account_id=1',[id,'New conversation',content]);
  return r.rows[0].id;
