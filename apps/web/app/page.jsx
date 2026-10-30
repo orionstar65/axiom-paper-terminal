@@ -1,2 +1,3 @@
 import Terminal from '../components/Terminal.jsx';
-export default function Home(){return <Terminal/>}
+import AxiomCopilot from '../components/AxiomCopilot.jsx';
+export default function Home(){return <><Terminal/><AxiomCopilot/></>}

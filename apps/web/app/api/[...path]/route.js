@@ -40,7 +40,7 @@ async function handler(req){
       if(!verifyPassword(body.password)){
         await recordFailedLogin(req);return json({error:'Incorrect password'},401);
       }
-      const res=json({ok:true});res.cookies.set(sessionCookie(),issueSession(),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge:60*60*24});return res;
+      const res=json({ok:true});res.cookies.set(sessionCookie(),issueSession(),{httpOnly:true,secure:process.env.NODE_ENV==='production'&&process.env.AXIOM_SECURE_COOKIES!=='false',sameSite:'strict',path:'/',maxAge:60*60*24});return res;
     }
     if(route==='auth/me'&&method==='GET')return json({authenticated:authenticate(req)});
     if(route==='auth/logout'&&method==='POST'){const res=json({ok:true});res.cookies.set(sessionCookie(),'',{path:'/',maxAge:0});return res;}

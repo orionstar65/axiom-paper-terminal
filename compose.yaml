@@ -8,7 +8,7 @@ services:
     volumes:
       - axiom_pg:/var/lib/postgresql/data
     ports:
-      - "${HOST:-127.0.0.1}:5432:5432"
+      - "${DB_BIND_IP:-127.0.0.1}:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U axiom -d axiom"]
       interval: 4s
@@ -25,13 +25,16 @@ services:
   web:
     build: .
     ports:
-      - "${HOST:-127.0.0.1}:3000:3000"
+      - "${WEB_BIND_IP:-127.0.0.1}:3000:3000"
     environment:
       DATABASE_URL: postgresql://axiom:${POSTGRES_PASSWORD:-axiom_local_dev_only}@db:5432/axiom
       AXIOM_PASSWORD: ${AXIOM_PASSWORD:?Set AXIOM_PASSWORD in .env}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
       CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET in .env}
       NODE_ENV: production
+      AI_ENGINE_URL: ${AI_ENGINE_URL:-}
+      AI_SHARED_TOKEN: ${AI_SHARED_TOKEN:-}
+      AXIOM_SECURE_COOKIES: ${AXIOM_SECURE_COOKIES:-true}
     depends_on:
       migrate:
         condition: service_completed_successfully
