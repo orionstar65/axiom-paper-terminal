@@ -21,6 +21,7 @@
     "worker": "node --env-file=apps/web/.env.local scripts/worker.mjs",
     "worker:env": "node --env-file=.env scripts/worker.mjs",
     "test:db": "node --env-file=apps/web/.env.local --test packages/db/src/schema.test.mjs",
-    "smoke": "node --env-file=apps/web/.env.local scripts/smoke.mjs"
+    "smoke": "node --env-file=apps/web/.env.local scripts/smoke.mjs",
+    "ai:export-training": "node --env-file=apps/web/.env.local scripts/export-training.mjs"
   }
 }

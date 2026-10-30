@@ -15,3 +15,7 @@ dependencies = [
 
 [tool.setuptools]
 packages = ["app"]
+
+[project.optional-dependencies]
+ml = ["lightgbm>=4.4,<5", "scikit-learn>=1.5,<2", "numpy>=1.26,<3", "joblib>=1.4,<2"]
+chronos = ["chronos-forecasting>=2.0,<3", "numpy>=1.26,<3"]

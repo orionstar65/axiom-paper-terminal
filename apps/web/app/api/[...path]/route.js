@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import {authenticate,verifyPassword,issueSession,sessionCookie,recordFailedLogin,tooManyLoginFailures} from '../../../lib/auth.mjs';
 import {ensureAccount,query} from '@axiom/db';
-import {dashboard,marketsView,syncMarkets,liveQuote,executePaperBuy,executePaperClose,settleVerifiedMarket,saveForecast,removeForecast,setWatchlist,setRisk,setBotEnabled,setEmergency,scanBot} from '@axiom/engine';
+import {dashboard,marketsView,syncMarkets,liveQuote,executePaperBuy,executePaperClose,settleVerifiedMarket,saveForecast,removeForecast,setWatchlist,setRisk,setBotEnabled,setEmergency,scanBot,snapshotResearchMarkets,verifyResearchOutcomes,monitorPaperPositions} from '@axiom/engine';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const maxDuration=60;
@@ -29,6 +29,15 @@ async function handler(req){
     const route=pathOf(req),method=req.method,url=new URL(req.url);
     if(method!=='GET')checkOrigin(req);
     if(route==='health'&&method==='GET')return json({status:'ok',mode:'PAPER_ONLY',realMoneyTrading:false});
+    if(route==='cron/research'&&method==='GET'){
+      const secret=process.env.CRON_SECRET;
+      if(!secret||secret.length<24||req.headers.get('authorization')!=='Bearer '+secret)
+        return json({error:'Unauthorized research request'},401);
+      const snapshot=await snapshotResearchMarkets();
+      const outcome=await verifyResearchOutcomes();
+      const monitoring=await monitorPaperPositions();
+      return json({ok:true,snapshot,outcome,monitoring});
+    }
     if(route==='cron/scan'&&method==='GET'){
       const secret=process.env.CRON_SECRET;
       if(!secret||secret.length<24||req.headers.get('authorization')!==`Bearer ${secret}`)return json({error:'Unauthorized cron request'},401);

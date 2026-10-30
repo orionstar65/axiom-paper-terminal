@@ -212,3 +212,57 @@ export async function scanBot(){
     ['scan',`Paper bot scan: ${rows.length} forecast markets evaluated, no order`,JSON.stringify({attempted,rejections:rejections.slice(0,8)})]);
   return {ok:true,scanned:rows.length,attempted,rejections:rejections.slice(0,8)};
 }
+
+
+/** Research-only market snapshots. Separate from trade scanning and independent of bot arm state. */
+export async function snapshotResearchMarkets(){
+ await ensureAccount();
+ try{await maybeSyncMarkets();}catch{/* Keep using indexed listings when upstream Gamma is unavailable. */}
+ const found=await query("SELECT id,yes_token_id FROM markets WHERE active AND NOT closed AND end_date>now()+interval '1 day' AND volume_24h>1000 ORDER BY md5(id || to_char(date_trunc('hour',now()),'YYYYMMDDHH24')) LIMIT 12");
+ let saved=0,failures=0;
+ for(const row of found.rows){
+  try{
+   const book=await getBook(row.yes_token_id);
+   await saveQuote(row.id,'YES',book);
+   saved++;
+  }catch{failures++}
+ }
+ return {ok:true,scanned:found.rows.length,saved,failures,readOnly:true};
+}
+
+/** Verify objective binary resolutions for research labels, without touching the paper ledger. */
+export async function verifyResearchOutcomes(){
+ const r=await query("SELECT m.id FROM markets m LEFT JOIN ai_event_labels l ON l.market_id=m.id WHERE l.market_id IS NULL AND m.end_date<now()-interval '2 hours' ORDER BY m.end_date DESC LIMIT 10");
+ let verified=0,unresolved=0;
+ for(const item of r.rows){
+  try{
+   const market=await fetchJSON(GAMMA_URL+'/markets/'+encodeURIComponent(item.id));
+   if(!market?.closed){unresolved++;continue}
+   const outcomes=arr(market.outcomes).map(x=>String(x).toUpperCase());
+   const prices=arr(market.outcomePrices).map(Number);
+   const yes=outcomes.indexOf('YES'),no=outcomes.indexOf('NO');
+   if(yes<0||no<0||!((prices[yes]===1&&prices[no]===0)||(prices[yes]===0&&prices[no]===1))){unresolved++;continue}
+   await query("INSERT INTO ai_event_labels(market_id,resolved_yes,source) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+       [item.id,prices[yes]===1,'Polymarket Gamma definitive binary outcome']);
+   await query('UPDATE markets SET active=false,closed=true WHERE id=$1',[item.id]);
+   verified++;
+  }catch{unresolved++}
+ }
+ return {verified,unresolved,checked:r.rows.length};
+}
+
+/** Advisory monitoring only, no automatic closes or trading. */
+export async function monitorPaperPositions(){
+ const r=await query("SELECT p.market_id,p.side,m.title,m.end_date,q.book_timestamp,q.best_bid,p.cost_basis,p.shares FROM positions p JOIN markets m ON m.id=p.market_id LEFT JOIN quotes q ON q.market_id=p.market_id AND q.side=p.side WHERE p.account_id=1 LIMIT 100");
+ const alerts=[];
+ for(const p of r.rows){
+  const until=new Date(p.end_date).getTime()-Date.now();
+  if(until<24*3600*1000)alerts.push({marketId:p.market_id,kind:'closing_soon',message:p.title+' closes within 24h'});
+  if(!p.book_timestamp||Date.now()-new Date(p.book_timestamp).getTime()>5*60*1000)alerts.push({marketId:p.market_id,kind:'stale_mark',message:p.title+' has a stale paper valuation'});
+ }
+ for(const a of alerts.slice(0,12)){
+  const dedupe=await query("SELECT 1 FROM activity WHERE account_id=1 AND kind='monitor' AND metadata->>'marketId'=$1 AND metadata->>'kind'=$2 AND created_at>now()-interval '6 hours' LIMIT 1",[a.marketId,a.kind]);
+  if(!dedupe.rowCount)await query("INSERT INTO activity(account_id,kind,message,metadata) VALUES(1,'monitor',$1,$2::jsonb)",[a.message,JSON.stringify(a)]);
+ }
+ return {checked:r.rows.length,alerts:alerts.length,advisoryOnly:true};
+}

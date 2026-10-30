@@ -39,7 +39,7 @@ export async function saveQuote(marketId,side,book){
     [book.tokenId,marketId,side,Number.isFinite(book.bestBid)?book.bestBid:null,Number.isFinite(book.bestAsk)?book.bestAsk:null,book.bidDepthUSD,book.askDepthUSD,book.hash,Number.isFinite(book.timestamp)?new Date(book.timestamp):null]);
   if(Number.isFinite(book.timestamp)){
     try{
-      await query("INSERT INTO market_book_history(market_id,side,best_bid,best_ask,bid_depth_usd,ask_depth_usd,book_timestamp,book_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",
+      await query("INSERT INTO market_book_history(market_id,side,best_bid,best_ask,bid_depth_usd,ask_depth_usd,book_timestamp,book_hash,volume24h,liquidity) SELECT $1,$2,$3,$4,$5,$6,$7,$8,m.volume_24h,m.liquidity FROM markets m WHERE m.id=$1 ON CONFLICT DO NOTHING",
         [marketId,side,Number.isFinite(book.bestBid)?book.bestBid:null,Number.isFinite(book.bestAsk)?book.bestAsk:null,book.bidDepthUSD,book.askDepthUSD,new Date(book.timestamp),book.hash||'']);
     }catch(err){console.warn('Market history capture failed',err.message)}
   }
