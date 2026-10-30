@@ -14,7 +14,7 @@
     "dev": "npm run dev --workspace=@axiom/web",
     "build": "npm run build --workspace=@axiom/web",
     "start": "npm run start --workspace=@axiom/web",
-    "test": "node --test packages/core/test/*.test.mjs packages/polymarket/test/*.test.mjs",
+    "test": "node --test packages/core/test/*.test.mjs packages/polymarket/test/*.test.mjs tests/ai-analytics.test.mjs",
     "check": "node scripts/check.mjs",
     "db:migrate": "node --env-file=apps/web/.env.local scripts/migrate.mjs",
     "db:migrate:env": "node --env-file=.env scripts/migrate.mjs",

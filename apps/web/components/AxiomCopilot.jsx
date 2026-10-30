@@ -52,6 +52,14 @@ function ChatItem({item,onDecision,working}){
   <AxiomRichContent text={item.content||'Thinking…'}/>
   {item.render_payload?.type==='analytics'&&<DataCard value={item.render_payload.data}/>}
   {item.render_payload?.type==='action_proposal'&&<ActionCard item={item.render_payload.proposal} onDecision={onDecision} working={working}/>}
+  {item.render_payload?.type==='prediction'&&<div className="axiom-report">
+   <strong>Experimental LightGBM event forecast</strong>
+   <p>Estimated Fair YES: {Number.isFinite(item.render_payload.data.prediction?.fairYes)?(item.render_payload.data.prediction.fairYes*100).toFixed(1)+'%':'Unavailable'}</p>
+   <p>Model: {item.render_payload.data.prediction?.modelVersion||'Unknown'}</p>
+   <p>Snapshot: {String(item.render_payload.data.snapshotAt||'')}</p>
+   <p>Research only — never automatically traded.</p>
+   <details><summary>Inputs and evaluation</summary><pre>{JSON.stringify(item.render_payload.data,null,2)}</pre></details>
+  </div>}
   {Array.isArray(item.source_refs)&&item.source_refs.length>0&&<small>Sources: {item.source_refs.join(', ')}</small>}
  </article>;
 }
@@ -62,6 +70,7 @@ export default function AxiomCopilot(){
  const [mode,setMode]=useState('fast'),[conversations,setConversations]=useState([]),[conversationId,setConversationId]=useState('');
  const [messages,setMessages]=useState([]),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [action,setAction]=useState('BUY'),[side,setSide]=useState('YES'),[marketId,setMarketId]=useState(''),[stake,setStake]=useState('25');
+ const [researchStatus,setResearchStatus]=useState(null),[alerts,setAlerts]=useState([]),[horizon,setHorizon]=useState('8');
  const abort=useRef(null),bottom=useRef(null);
  useEffect(()=>{
   const auth=()=>fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>setAuthorized(!!d.authenticated)).catch(()=>setAuthorized(false));
@@ -93,6 +102,7 @@ export default function AxiomCopilot(){
  }
  async function send(value=draft){
   const question=String(value).trim();if(!question||busy)return;
+  if(/^(show|list|summarize|analyze|calculate|which|how much|what are my|what is my)/i.test(question)&&/(my|portfolio|p&l|orders|positions|fees|risk|exposure|categories|trades|losses)/i.test(question))return askAnalytics(question);
   setBusy(true);setError('');setDraft('');let id=conversationId;
   try{
    if(!id)id=await newConversation();
@@ -113,6 +123,33 @@ export default function AxiomCopilot(){
    await loadChat(id);
   }catch(e){if(e.name!=='AbortError')setError(e.message)}
   finally{setBusy(false);abort.current=null;refresh()}
+ }
+ async function askAnalytics(question){
+  setError('');setBusy(true);let id=conversationId;
+  try{
+   if(!id)id=await newConversation();
+   const r=await call('analytics/ask',{method:'POST',...jsonBody({question,conversationId:id})});
+   const data=await r.json();
+   setMessages(old=>[...old,{role:'user',content:question},{role:'assistant',content:data.description,render_payload:{type:'analytics',data}}]);
+   setTab('chat');refresh();
+  }catch(e){setError(e.message)}finally{setBusy(false)}
+ }
+ async function checkResearch(){
+  setError('');
+  try{const [a,b]=await Promise.all([call('predictions/health'),call('monitor/alerts')]);setResearchStatus(await a.json());setAlerts((await b.json()).alerts||[])}
+  catch(e){setError(e.message)}
+ }
+ async function predictResearch(){
+  setBusy(true);setError('');
+  try{const r=await call('predictions/evaluate',{method:'POST',...jsonBody({marketId})});
+   const data=await r.json();setMessages(old=>[...old,{role:'assistant',content:'Experimental event forecast. Not a trading signal.',render_payload:{type:'prediction',data}}]);setTab('chat')}
+  catch(e){setError(e.message)}finally{setBusy(false)}
+ }
+ async function timeseriesResearch(){
+  setBusy(true);setError('');
+  try{const r=await call('forecasts/timeseries',{method:'POST',...jsonBody({marketId,horizon:Number(horizon)})});
+   const data=await r.json();setMessages(old=>[...old,{role:'assistant',content:'Chronos-2 contract-price research forecast (not YES resolution probability):\n'+JSON.stringify(data,null,2)}]);setTab('chat')}
+  catch(e){setError(e.message)}finally{setBusy(false)}
  }
  async function analytics(report){
   setError('');setBusy(true);
@@ -182,6 +219,15 @@ export default function AxiomCopilot(){
    <label>Side</label><select value={side} onChange={e=>setSide(e.target.value)}><option>YES</option><option>NO</option></select>
    {action==='BUY'&&<><label>Paper Stake USD</label><input type="number" value={stake} onChange={e=>setStake(e.target.value)} min="1" step=".01"/></>}
    <button disabled={busy||!marketId} onClick={prepare}>Prepare Paper Proposal</button>
+   <h3>Research Models (Experimental)</h3>
+   <button onClick={checkResearch}>Check Prediction Engine &amp; Monitoring</button>
+   <p>LightGBM model ready: {researchStatus?.ready?'Yes — review its holdout metrics':'No trained artifact installed'}</p>
+   <button disabled={busy||!marketId||!researchStatus?.ready} onClick={predictResearch}>Estimate Event Probability</button>
+   <label>Chronos forecast horizon</label><input type="number" min="1" max="64" value={horizon} onChange={e=>setHorizon(e.target.value)}/>
+   <button disabled={busy||!marketId} onClick={timeseriesResearch}>Forecast Contract Price (Chronos-2)</button>
+   <h3>Advisory Monitoring</h3>
+   {alerts.map((a,i)=><p key={i}>{a.message} · {new Date(a.created_at).toLocaleString()}</p>)}
+   {!alerts.length&&<p>No monitoring alerts loaded.</p>}
   </section>}
   {tab==='chat'&&<>
    <div className="axiom-copilot-history"><select aria-label="Conversation" value={conversationId} onChange={e=>setConversationId(e.target.value)}><option value="">New conversation</option>{conversations.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select><button onClick={()=>{setConversationId('');setMessages([])}}>New</button><button onClick={deleteChat} disabled={!conversationId}>Delete</button></div>

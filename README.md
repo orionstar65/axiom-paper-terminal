@@ -123,3 +123,12 @@ npm run smoke                # running server, login, real market-sync smoke tes
 ## Data provider and licensing
 
 Uses public documentation at [Polymarket developer docs](https://docs.polymarket.com/), [Gamma](https://gamma-api.polymarket.com) and [CLOB](https://clob.polymarket.com). Comply with provider rate limits, geographic restrictions, applicable law and terms. Axiom is not endorsed by Polymarket. This software is for research and paper simulation only.
+
+
+## LAN AI Copilot (feature implementation)
+
+The dedicated FastAPI AI Engine runs on your existing Ollama LAN host. The Next.js Copilot integrates authenticated streaming Chat, database-backed conversations, model settings, educational Markdown Knowledge RAG, reviewed read-only analytics, Markdown/Mermaid, approval-gated Paper Trading cards, and experimental prediction/research endpoints. All trade execution remains in the original PAPER-only Node engine.
+
+Docs: runbooks/09-lan-ai.md (deployment), runbooks/10-ai-model-training.md (research models), runbooks/11-lan-tls-and-ai-safety.md (TLS and safety), docs/AXIOM_AI_IMPLEMENTATION_PLAN.md (architecture).
+
+IMPORTANT: No LightGBM weights are included. The event predictor requires verified labeled data and a locally trained artifact; Chronos-2 is optional and expects local weights. Neither output authorizes execution. No real-money order integration is included.

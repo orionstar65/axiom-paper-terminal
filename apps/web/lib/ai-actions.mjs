@@ -11,7 +11,7 @@ export async function preparePaperAction(input){
  const marketId=String(input.marketId||'');
  const stake=Number(input.stake);
  if(!['BUY','CLOSE'].includes(action)||!['YES','NO'].includes(side)||!marketId||marketId.length>100)throw invalid('Invalid action, side or market');
- if(action==='BUY'&&(!Number.isFinite(stake)||stake<1||stake>10000||Math.round(stake*100)!==stake*100))throw invalid('Invalid paper stake');
+ if(action==='BUY'&&(!Number.isFinite(stake)||stake<1||stake>10000||Math.abs(Math.round(stake*100)-stake*100)>1e-7))throw invalid('Invalid paper stake');
  const market=await loadMarket(marketId);
  if(!market)throw reject('Market not found');
  const riskResult=await query('SELECT rules FROM risk_settings WHERE account_id=1');
