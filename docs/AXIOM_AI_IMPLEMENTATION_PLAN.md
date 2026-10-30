@@ -54,8 +54,16 @@ Security: AI_SHARED_TOKEN is only in environment variables on both servers. /api
 
 Follow runbooks/09-lan-ai.md. In initial rollout, leave bot disabled, test paper mode and inspect connection diagnostics. Next merge requires review and CI; no live order path is introduced.
 
-## Phase 1 baseline delivery clarification (2026-10-29)
+## Implemented feature-branch status — 2026-10-29
 
-Implemented in branch: FastAPI AI Engine with shared-token auth, Ollama model listing and NDJSON chat, a tiny Markdown keyword knowledge retrieval baseline, Docker Compose deployment, authenticated Axiom proxy, collapsible browser Copilot, model selection, AI settings view, and separate host port bindings.
+**In GitHub:** Axiom AI Engine (FastAPI/Ollama), authenticated model discovery and Chat streaming, PostgreSQL AI Settings and persistent conversations, role-based Gemma model selection, Markdown/GFM and strict Mermaid rendering, context-aware prompt bank, explicit action preview/approval cards, audited Paper Trading actions and server-side Risk revalidation.
 
-The initial chat viewer displays Markdown source as **plain text**, preserving content safely. Full Markdown formatting, Mermaid diagrams, persistence of conversations, browser-editable AI server configuration, knowledge embeddings, SQL-RAG, typed interactive Action Cards, predictive models and trained signals are **not implemented** yet. The AI server URL/token are set by the operator in server environment configuration, not a browser field. Tests and live GPU connectivity must be verified after deployment; a commit does not prove successful end-to-end operation.
+**Analytics:** Reviewed SQL reporting templates with Gemma report planning and optional grounded explanations. This is a constrained, reviewable Text-to-SQL workflow; **arbitrary AI-generated SQL execution is intentionally unsupported**.
+
+**Knowledge:** Version-controlled educational Markdown chapters, chunked SQLite FTS5 retrieval with source filenames. Semantic embedding RAG is not included.
+
+**Research:** Market snapshot and resolution-label collection, advisory position monitoring, CSV exporter, optional LightGBM training/calibration/test pipeline, model artifact serving, and optional Chronos-2 research forecast API. No pre-trained artifact, historical data backfill, or actual predictive advantage is supplied.
+
+**Deployment:** Two-host LAN Docker Compose (Axiom application + AI GPU host), optional Caddy internal TLS, secret-based service authentication, CI tests and runbooks.
+
+**Not production-verified:** Actual Ollama model connection and latency on the user's LAN, PostgreSQL migrations and Docker networking, model training on adequate verified event data, actual Chronos GPU operation. No live order capability. Research outputs do not authorize trading. Comprehensive out-of-sample model evaluation, robust monitoring, and production hardening remain necessary.

@@ -6,9 +6,16 @@
 - `npm run check`: JavaScript/MJS syntax checks passed. JSX/CSS are not covered by this syntax checker.
 - Structure: monorepo files and runbooks generated; SQL migration and Docker manifests included.
 
+## New Axiom AI branch verification
+
+- Earlier feature-branch GitHub Actions runs successfully completed Node tests, Python tests, JS syntax checks and Next.js production build on GitHub-hosted runners.
+- Latest AI analytics planning changes require another CI pass; see the Pull Request checks. A green CI run does not validate real market connectivity or Ollama responses on your machines.
+- SQL migrations 002–004, FastAPI service-to-Ollama networking, Caddy internal CA trust and model training still need machine-specific integration smoke tests.
+- The LightGBM training pipeline requires verified, time-appropriate labels and at least 90 unique events. No trained weights or verified edge are present.
+
 ## Not verified here
 
-- `npm install`, `npm run build` and GitHub Actions production compilation: **not executed successfully** because the npm registry was unreachable in this environment (DNS error `EAI_AGAIN` for registry.npmjs.org).
+- Local-container npm registry connectivity was not verified in the original generation environment. GitHub CI builds succeeded on earlier AI commits; refer to current Pull Request for newest status.
 - The live Gamma/CLOB API integration has mock-based unit tests but could not be exercised against live upstreams in this environment.
 - PostgreSQL migrations, DB integration tests and Docker startup require an accessible running Postgres server and downloaded npm packages.
 - Vercel deployment itself has not been performed.

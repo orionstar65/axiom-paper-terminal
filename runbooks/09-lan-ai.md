@@ -40,5 +40,6 @@ Open https://your-axiom-host (via TLS reverse proxy) or http://localhost:3000 on
 - AI Engine URL must be a private IPv4 address or localhost. Within Docker, localhost is the web container, not the GPU host.
 - Authentication token must remain server-side. Ollama can remain bound to 127.0.0.1 on the GPU host because FastAPI uses host networking.
 - AI Engine not reachable? Copilot should show a connection error; existing paper trading continues independently.
-- FastAPI does not implement a trained predictor yet. LightGBM and Chronos-2 are planned after labeled historical data and evaluation.
-- SQL Agent, model-driven Action Cards, background job queue, persistent chat, and automated proposals are NOT delivered in Phase 1; see docs/AXIOM_AI_IMPLEMENTATION_PLAN.md.
+- The optional LightGBM training and inference code is implemented, but no trained model artifact is bundled. Chronos-2 requires separately installed dependencies, weights, and GPU setup. See runbooks/10-ai-model-training.md.
+- Persistent chat, approved Paper Action Cards, SQL report planning and read-only analytics are implemented. There is no arbitrary SQL execution, no auto-executing AI tools and no real-money trading.
+- For LAN HTTPS access via Caddy instead of plain HTTP, see runbooks/11-lan-tls-and-ai-safety.md.

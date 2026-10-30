@@ -113,7 +113,7 @@ npm run smoke                # running server, login, real market-sync smoke tes
 ## Data status and limitations
 
 - Market listings and quotes are **real**, not mocked; public upstream failure is surfaced and does not trigger fake data fallback.
-- **No predictor is included.** Market edge comes solely from a user-supplied probability, not an AI certainty claim.
+- **No trained predictor artifact is included.** The experimental AI Engine contains local training/inference code, but the existing bot still requires user-supplied Fair Probability, never AI certainty.
 - CLOB prices and depth describe observed order-book data. Simulated fills are estimates; no exchange guarantees or price priority are implied.
 - Dashboard equity is marked **provisional** when quotes are missing or older than the configured maximum. Unmarked positions fall back to cost basis strictly for display; they are not treated as reliably priced.
 - Polymarket closed-market settlement requires its Gamma response to contain a definitive binary 1/0 result. **Manual verification trigger**, no automatic settlement of ambiguous results.
