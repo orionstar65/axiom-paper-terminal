@@ -195,47 +195,110 @@ export default function AxiomCopilot(){
  function close(){abort.current?.abort();setOpen(false)}
  if(!authorized)return null;
  return <>
- <button className="axiom-copilot-launch" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>{open?'Close AI':'✦ AI Copilot'}</button>
- {open&&<aside className="axiom-copilot" aria-label="Axiom AI Copilot">
-  <header><strong>✦ Axiom AI</strong><small>Paper Mode</small><button onClick={()=>setTab('chat')}>Chat</button><button onClick={()=>setTab('insights')}>Tools</button><button onClick={()=>setTab('settings')}>⚙</button><button onClick={close}>✕</button></header>
-  {error&&<p className="axiom-ai-error" role="alert">{error}</p>}
-  {tab==='settings'&&<section className="axiom-copilot-settings">
-   <h3>AI Adapter Settings</h3><label>AI Engine URL</label><input value={edit?.engineUrl||''} onChange={e=>setEdit({...edit,engineUrl:e.target.value})} placeholder="http://192.168.1.100:8765"/>
-   <label>Fast model</label><select value={edit?.fastModel||''} onChange={e=>setEdit({...edit,fastModel:e.target.value})}>{[...new Set([edit?.fastModel,...models].filter(Boolean))].map(m=><option key={m}>{m}</option>)}</select>
-   <label>Deep model</label><select value={edit?.deepModel||''} onChange={e=>setEdit({...edit,deepModel:e.target.value})}>{[...new Set([edit?.deepModel,...models].filter(Boolean))].map(m=><option key={m}>{m}</option>)}</select>
-   <label>Teaching level</label><select value={edit?.teachingLevel||'beginner'} onChange={e=>setEdit({...edit,teachingLevel:e.target.value})}>{['beginner','intermediate','advanced'].map(x=><option key={x}>{x}</option>)}</select>
-   <label><input type="checkbox" checked={edit?.knowledgeEnabled||false} onChange={e=>setEdit({...edit,knowledgeEnabled:e.target.checked})}/> Enable educational retrieval</label>
-   <label><input type="checkbox" checked={edit?.analyticsEnabled||false} onChange={e=>setEdit({...edit,analyticsEnabled:e.target.checked})}/> Enable read-only analytics</label>
-   <p>Authentication token remains server-side in AI_SHARED_TOKEN.</p>
-   <button onClick={saveSettings}>Save Settings</button><button onClick={refresh}>Test connection / Discover models</button>
-   <small>Installed: {models.join(', ')||'No models found'}</small>
-  </section>}
-  {tab==='insights'&&<section className="axiom-copilot-settings">
-   <h3>Analytics & SQL Reports</h3><p>Reviewed SQL templates; no model-generated SQL runs on the database.</p>
-   {ANALYTICS.map(([id,title])=><button disabled={busy} key={id} onClick={()=>analytics(id)}>{title}</button>)}
-   <h3>Paper Trading Action Card</h3><p>Creates a preview and requires explicit approval. No AI-generated actions execute automatically.</p>
-   <label>Market ID</label><input value={marketId} onChange={e=>setMarketId(e.target.value)} placeholder="Select a market in the scanner"/>
-   <label>Action</label><select value={action} onChange={e=>setAction(e.target.value)}><option value="BUY">BUY</option><option value="CLOSE">CLOSE</option></select>
-   <label>Side</label><select value={side} onChange={e=>setSide(e.target.value)}><option>YES</option><option>NO</option></select>
-   {action==='BUY'&&<><label>Paper Stake USD</label><input type="number" value={stake} onChange={e=>setStake(e.target.value)} min="1" step=".01"/></>}
-   <button disabled={busy||!marketId} onClick={prepare}>Prepare Paper Proposal</button>
-   <h3>Research Models (Experimental)</h3>
-   <button onClick={checkResearch}>Check Prediction Engine &amp; Monitoring</button>
-   <p>LightGBM model ready: {researchStatus?.ready?'Yes — review its holdout metrics':'No trained artifact installed'}</p>
-   <button disabled={busy||!marketId||!researchStatus?.ready} onClick={predictResearch}>Estimate Event Probability</button>
-   <label>Chronos forecast horizon</label><input type="number" min="1" max="64" value={horizon} onChange={e=>setHorizon(e.target.value)}/>
-   <button disabled={busy||!marketId} onClick={timeseriesResearch}>Forecast Contract Price (Chronos-2)</button>
-   <h3>Advisory Monitoring</h3>
-   {alerts.map((a,i)=><p key={i}>{a.message} · {new Date(a.created_at).toLocaleString()}</p>)}
-   {!alerts.length&&<p>No monitoring alerts loaded.</p>}
-  </section>}
-  {tab==='chat'&&<>
-   <div className="axiom-copilot-history"><select aria-label="Conversation" value={conversationId} onChange={e=>setConversationId(e.target.value)}><option value="">New conversation</option>{conversations.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select><button onClick={()=>{setConversationId('');setMessages([])}}>New</button><button onClick={deleteChat} disabled={!conversationId}>Delete</button></div>
-   <section className="axiom-copilot-messages">{messages.map((item,i)=><ChatItem key={item.id||i} item={item} onDecision={decide} working={busy}/>)}
-   {!messages.length&&<div className="axiom-copilot-starters">{(PROMPTS[context.tab]||PROMPTS.overview).map(p=><button key={p} onClick={()=>send(p)} disabled={busy}>{p}</button>)}</div>}
-   <div ref={bottom}/></section>
-   <footer><div><textarea aria-label="Chat message" rows={2} maxLength={8000} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder="Ask about Axiom, Polymarket or Trading concepts…"/><button onClick={()=>send()} disabled={busy||!draft.trim()}>{busy?'Working…':'Send'}</button></div><div className="axiom-ai-mode"><label>Model role: <select value={mode} onChange={e=>setMode(e.target.value)}><option value="fast">Fast · {settings?.fastModel||'Gemma'}</option><option value="deep">Deep · {settings?.deepModel||'Gemma'}</option></select></label>{busy&&<button onClick={()=>abort.current?.abort()}>Stop</button>}</div><small>AI can be wrong. No autonomous execution or guaranteed predictions.</small></footer>
-  </>}
- </aside>}
+  {!open&&<button className="axiom-copilot-launch" type="button" onClick={()=>setOpen(true)} aria-label="Open Axiom AI Copilot"><Sparkles size={17}/><span>Ask AI</span></button>}
+  {open&&<button className="axiom-ai-scrim" type="button" aria-label="Close AI panel" onClick={close}/>}
+  {open&&<aside className="axiom-copilot" aria-label="Axiom AI Copilot">
+   <div className="axiom-ai-resizer" role="separator" aria-orientation="vertical" aria-label="Resize AI panel" onPointerDown={beginResize}><GripVertical size={13}/></div>
+   <header className="axiom-copilot-header">
+    <div className="axiom-ai-brand-icon"><Sparkles size={18}/></div>
+    <div className="axiom-ai-brand-copy"><strong>Axiom Copilot</strong><span>Learn · Analyze · Paper trade</span></div>
+    <button type="button" className="axiom-ai-icon-button" aria-label="Close Copilot" title="Close panel" onClick={close}><X size={18}/></button>
+   </header>
+   <nav className="axiom-ai-tabs" aria-label="Copilot sections">
+    <button type="button" className={tab==='chat'?'active':''} onClick={()=>setTab('chat')} aria-current={tab==='chat'?'page':undefined}><MessageCircle size={16}/> Chat</button>
+    <button type="button" className={tab==='insights'?'active':''} onClick={()=>setTab('insights')} aria-current={tab==='insights'?'page':undefined}><LayoutGrid size={16}/> Tools</button>
+    <button type="button" className={tab==='settings'?'active':''} onClick={()=>setTab('settings')} aria-current={tab==='settings'?'page':undefined}><Settings2 size={16}/> Settings</button>
+   </nav>
+   {error&&<div className="axiom-ai-error" role="alert"><span>{error}</span><button type="button" onClick={()=>setError('')} aria-label="Dismiss error"><X size={15}/></button></div>}
+   {tab==='chat'&&<>
+     <div className="axiom-copilot-history">
+       <div className="axiom-ai-conversation-field"><span>CONVERSATION</span><select aria-label="Conversation" value={conversationId} onChange={e=>{setConversationId(e.target.value);if(!e.target.value)setMessages([])}}><option value="">New conversation</option>{conversations.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select></div>
+       <button className="axiom-ai-icon-button" type="button" title="New conversation" aria-label="New conversation" onClick={()=>{setConversationId('');setMessages([])}}><Plus size={18}/></button>
+       <button className="axiom-ai-icon-button danger" type="button" title="Delete conversation" aria-label="Delete conversation" onClick={deleteChat} disabled={!conversationId}><Trash2 size={16}/></button>
+     </div>
+     <section className="axiom-copilot-messages" aria-label="Chat messages" aria-live="polite">
+       {!messages.length&&<div className="axiom-ai-welcome">
+         <div className="axiom-ai-welcome-mark"><Sparkles size={23}/></div>
+         <div className="axiom-ai-welcome-label">YOUR TRADING COMPANION</div>
+         <h2>What can I help you understand?</h2>
+         <p>Learn Trading concepts, explore your Paper Trading data, or get help using Axiom.</p>
+         <div className="axiom-ai-suggestion-title">SUGGESTED QUESTIONS <span>· {context.tab||'overview'}</span></div>
+         <div className="axiom-copilot-starters">{(PROMPTS[context.tab]||PROMPTS.overview).map(p=><button type="button" key={p} onClick={()=>send(p)} disabled={busy}><BookOpen size={15}/><span>{p}</span><ArrowUpRight size={14}/></button>)}</div>
+       </div>}
+       {messages.map((item,i)=><ChatItem key={item.id||i} item={item} onDecision={decide} working={busy}/>)}
+       <div ref={bottom}/>
+     </section>
+     <footer className="axiom-ai-composer">
+       <div className="axiom-ai-compose-field">
+         <textarea aria-label="Chat message" rows={2} maxLength={8000} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder="Ask anything about Trading or Axiom…"/>
+         <button className="axiom-ai-send-button" type="button" aria-label="Send question" onClick={()=>send()} disabled={busy||!draft.trim()}><Send size={17}/></button>
+       </div>
+       <div className="axiom-ai-compose-meta">
+         <label><span>MODEL</span><select value={mode} onChange={e=>setMode(e.target.value)} aria-label="Choose AI model"><option value="fast">Fast · {settings?.fastModel||'Gemma'}</option><option value="deep">Deep · {settings?.deepModel||'Gemma'}</option></select><ChevronDown size={13}/></label>
+         {busy?<button type="button" className="axiom-ai-stop" onClick={()=>abort.current?.abort()}><Square size={11}/> Stop</button>:<span>Enter to send · Shift + Enter for new line</span>}
+       </div>
+       <div className="axiom-ai-disclaimer"><ShieldCheck size={12}/> Educational · Paper only · AI may make mistakes</div>
+     </footer>
+   </>}
+   {tab==='insights'&&<section className="axiom-ai-scroll-view" aria-label="AI tools">
+     <div className="axiom-ai-view-title"><span>TOOLS &amp; ACTIONS</span><h2>Your trading toolkit</h2><p>Explore your data, prepare Paper Actions, and run local research.</p></div>
+     <div className="axiom-ai-tool-switcher" role="group" aria-label="Tool category">
+       <button type="button" className={toolSection==='analytics'?'active':''} onClick={()=>setToolSection('analytics')}><Database size={14}/> Analytics</button>
+       <button type="button" className={toolSection==='actions'?'active':''} onClick={()=>setToolSection('actions')}><ShieldCheck size={14}/> Actions</button>
+       <button type="button" className={toolSection==='research'?'active':''} onClick={()=>setToolSection('research')}><FlaskConical size={14}/> Research</button>
+     </div>
+     {toolSection==='analytics'&&<div className="axiom-ai-tool-content">
+       <div className="axiom-ai-section-heading"><h3>Quick reports</h3><span>SQL · READ ONLY</span></div>
+       <p className="axiom-ai-section-desc">Generate verified reports from your Paper Trading account. Every result includes the SQL used.</p>
+       <div className="axiom-ai-report-list">{ANALYTICS.map(([id,title])=><button type="button" key={id} disabled={busy} onClick={()=>analytics(id)}><span className="axiom-ai-tool-icon"><Database size={16}/></span><span>{title}<small>View verified account data</small></span><ArrowRight size={15}/></button>)}</div>
+       <div className="axiom-ai-inline-note"><ShieldCheck size={15}/><span>The AI can select an approved report, but cannot run arbitrary SQL.</span></div>
+     </div>}
+     {toolSection==='actions'&&<div className="axiom-ai-tool-content">
+       <div className="axiom-ai-section-heading"><h3>Paper trade proposal</h3><span>APPROVAL REQUIRED</span></div>
+       <p className="axiom-ai-section-desc">Prepare an Order preview. Axiom rechecks live quotes and Risk Controls when you approve.</p>
+       <div className="axiom-ai-form"><label className="axiom-ai-field"><span>Market ID</span><input value={marketId} onChange={e=>setMarketId(e.target.value)} placeholder="Select a market in the scanner"/></label>
+        {context.marketTitle&&context.marketId===marketId&&<div className="axiom-ai-selected-market"><Activity size={14}/><span>{context.marketTitle}</span></div>}
+        <div className="axiom-ai-form-row"><label className="axiom-ai-field"><span>Action</span><select value={action} onChange={e=>setAction(e.target.value)}><option value="BUY">Buy</option><option value="CLOSE">Close</option></select></label><label className="axiom-ai-field"><span>Side</span><select value={side} onChange={e=>setSide(e.target.value)}><option value="YES">YES</option><option value="NO">NO</option></select></label></div>
+        {action==='BUY'&&<label className="axiom-ai-field"><span>Paper stake (USD)</span><input type="number" value={stake} onChange={e=>setStake(e.target.value)} min="1" max="10000" step=".01"/></label>}
+        <button type="button" className="axiom-ai-btn axiom-ai-btn-primary axiom-ai-btn-wide" disabled={busy||!marketId} onClick={prepare}>Prepare Proposal <ArrowRight size={16}/></button>
+       </div>
+       <div className="axiom-ai-inline-note"><ShieldCheck size={15}/><span>No live-money execution. Every proposed trade expires and requires confirmation.</span></div>
+     </div>}
+     {toolSection==='research'&&<div className="axiom-ai-tool-content">
+       <div className="axiom-ai-section-heading"><h3>Local research lab</h3><span>EXPERIMENTAL</span></div>
+       <p className="axiom-ai-section-desc">Model outputs are research estimates. A trained predictor is required for event probabilities.</p>
+       <button type="button" className="axiom-ai-btn axiom-ai-btn-secondary axiom-ai-btn-wide" onClick={checkResearch} disabled={busy}><RefreshCw size={15}/> Check models &amp; alerts</button>
+       <div className="axiom-ai-research-status"><span>LightGBM model</span><strong>{researchStatus?.ready?'Artifact available':researchStatus?'Not trained yet':'Status not checked'}</strong></div>
+       <div className="axiom-ai-form"><label className="axiom-ai-field"><span>Market ID</span><input value={marketId} onChange={e=>setMarketId(e.target.value)} placeholder="Numeric Polymarket market ID"/></label>
+        <button type="button" className="axiom-ai-btn axiom-ai-btn-secondary axiom-ai-btn-wide" disabled={busy||!marketId||!researchStatus?.ready} onClick={predictResearch}>Estimate Event Probability <ArrowRight size={14}/></button>
+        <label className="axiom-ai-field"><span>Chronos forecast horizon</span><input type="number" min="1" max="64" value={horizon} onChange={e=>setHorizon(e.target.value)}/></label>
+        <button type="button" className="axiom-ai-btn axiom-ai-btn-secondary axiom-ai-btn-wide" disabled={busy||!marketId} onClick={timeseriesResearch}>Forecast Contract Price <ArrowRight size={14}/></button>
+       </div>
+       <div className="axiom-ai-section-heading"><h3>Recent monitoring</h3><span>ADVISORY</span></div>
+       <div className="axiom-ai-alert-list">{alerts.length?alerts.map((item,i)=><div key={i}><Activity size={14}/><span>{item.message}<small>{new Date(item.created_at).toLocaleString()}</small></span></div>):<div className="axiom-ai-empty-small">No alerts loaded. Select “Check models &amp; alerts” to refresh.</div>}</div>
+     </div>}
+   </section>}
+   {tab==='settings'&&<section className="axiom-ai-scroll-view" aria-label="AI adapter settings">
+     <div className="axiom-ai-view-title"><span>CONFIGURATION</span><h2>AI adapter settings</h2><p>Choose how Axiom connects to your private LAN AI Engine and Ollama models.</p></div>
+     <div className="axiom-ai-settings-group">
+       <div className="axiom-ai-section-heading"><h3>Connection</h3><span>LOCAL NETWORK</span></div>
+       <label className="axiom-ai-field"><span>AI Engine URL</span><input value={edit?.engineUrl||''} onChange={e=>setEdit(old=>({...old,engineUrl:e.target.value}))} placeholder="http://192.168.1.100:8765"/><small>Private LAN HTTP only. Shared token stays on the Axiom server.</small></label>
+       <button type="button" className="axiom-ai-btn axiom-ai-btn-secondary" onClick={refresh} disabled={busy}><RefreshCw size={15}/> Test connection &amp; discover models</button>
+       <div className="axiom-ai-connection-state"><span className={'axiom-ai-connection-dot '+(models.length?'ready':'')}/><span>{models.length?models.length+' Ollama model(s) available':'No models detected yet'}</span></div>
+     </div>
+     <div className="axiom-ai-settings-group">
+       <div className="axiom-ai-section-heading"><h3>Models</h3><span>OLLAMA</span></div>
+       <label className="axiom-ai-field"><span>Fast model</span><select value={edit?.fastModel||''} onChange={e=>setEdit(old=>({...old,fastModel:e.target.value}))}>{[...new Set([edit?.fastModel,...models].filter(Boolean))].map(m=><option key={m}>{m}</option>)}</select><small>Everyday Chat, definitions, and quick summaries</small></label>
+       <label className="axiom-ai-field"><span>Deep analysis model</span><select value={edit?.deepModel||''} onChange={e=>setEdit(old=>({...old,deepModel:e.target.value}))}>{[...new Set([edit?.deepModel,...models].filter(Boolean))].map(m=><option key={m}>{m}</option>)}</select><small>Detailed explanations and research</small></label>
+     </div>
+     <div className="axiom-ai-settings-group">
+       <div className="axiom-ai-section-heading"><h3>Assistant behavior</h3></div>
+       <label className="axiom-ai-field"><span>Teaching level</span><select value={edit?.teachingLevel||'beginner'} onChange={e=>setEdit(old=>({...old,teachingLevel:e.target.value}))}>{['beginner','intermediate','advanced'].map(level=><option key={level}>{level[0].toUpperCase()+level.slice(1)}</option>)}</select></label>
+       <label className="axiom-ai-toggle"><span><strong>Knowledge retrieval</strong><small>Use local educational Markdown sources</small></span><input type="checkbox" checked={edit?.knowledgeEnabled||false} onChange={e=>setEdit(old=>({...old,knowledgeEnabled:e.target.checked}))}/></label>
+       <label className="axiom-ai-toggle"><span><strong>Account analytics</strong><small>Allow vetted read-only reports</small></span><input type="checkbox" checked={edit?.analyticsEnabled||false} onChange={e=>setEdit(old=>({...old,analyticsEnabled:e.target.checked}))}/></label>
+     </div>
+     <div className="axiom-ai-settings-footer"><button type="button" className="axiom-ai-btn axiom-ai-btn-primary axiom-ai-btn-wide" onClick={saveSettings} disabled={busy}>Save AI Settings <ArrowRight size={16}/></button><p>AI cannot directly execute orders. Paper Actions still require your approval.</p></div>
+   </section>}
+  </aside>}
  </>;
 }
