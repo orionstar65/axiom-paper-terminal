@@ -28,6 +28,7 @@ class ChatRequest(BaseModel):
     model: str = Field(pattern=r"^[A-Za-z0-9_./:-]{1,128}$")
     messages: list[ChatMessage] = Field(min_length=1, max_length=24)
     context: str = Field(default="", max_length=4000)
+    use_knowledge: bool = True
 
 def authorize(authorization: str | None = Header(default=None)) -> None:
     expected = os.getenv("AI_SHARED_TOKEN", "")
@@ -68,7 +69,7 @@ async def knowledge(q: str = ""):
 async def chat_stream(request: ChatRequest):
     if request.messages[-1].role != "user":
         raise HTTPException(status_code=400, detail="Last message must be a user question")
-    references = search_knowledge(request.messages[-1].content)
+    references = search_knowledge(request.messages[-1].content) if request.use_knowledge else []
     appendix = "\n\nOptional reference knowledge, cite filename where used:\n" + "\n\n".join(
         "[SOURCE " + item["source"] + "]\n" + item["excerpt"] for item in references
     ) if references else ""

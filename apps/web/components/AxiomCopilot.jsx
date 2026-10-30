@@ -1,38 +1,195 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
-const starter=['Explain Bid, Ask and Spread.','How does Polymarket YES/NO work?','Explain Position Sizing with an example.','What is the Edge after fees?'];
-const api=async (route,opts={})=>{const r=await fetch('/api/ai/'+route,{credentials:'same-origin',cache:'no-store',...opts});if(!r.ok){let d={};try{d=await r.json()}catch{}throw Error(d.error||'AI request failed')}return r};
-function TextView({text}){return <div className="axiom-ai-text">{text}</div>}
+import {useCallback,useEffect,useRef,useState} from 'react';
+import AxiomRichContent from './AxiomRichContent.jsx';
+
+async function call(path, options={}){
+ const res=await fetch('/api/ai/'+path,{cache:'no-store',credentials:'same-origin',...options});
+ if(!res.ok){let message='Request failed ('+res.status+')';try{const body=await res.json();message=body.error||message}catch{}throw Error(message)}
+ return res;
+}
+const jsonBody=value=>({headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
+const PROMPTS={
+ overview:['Explain my current Paper Equity','What does Drawdown mean?','Teach me Risk Management'],
+ markets:['What is Bid/Ask Spread?','Explain how a YES/NO market resolves','What is a good way to estimate Fair Probability?'],
+ positions:['Explain Unrealized P&L','When does closing a Position make sense?','What is Position Sizing?'],
+ risk:['Explain Axiom risk settings','What does Emergency Stop do?','What is maximum Exposure?'],
+ orders:['How do Fees affect P&L?','How can I learn from my past trades?'],
+ performance:['Explain realized versus unrealized P&L','What is Sharpe Ratio?']
+};
+const ANALYTICS=[
+ ['overview','Portfolio Summary'],['pnl_by_category','P&L by Category'],['daily_pnl','Daily P&L'],
+ ['open_positions','Open Positions'],['recent_orders','Recent Orders'],['risk','Risk Status']
+];
+
+function DataCard({value}){
+ const rows=value?.rows||[];
+ const columns=rows.length?Object.keys(rows[0]):[];
+ return <div className="axiom-report">
+  <strong>{value?.description||'Analytics'}</strong><p>As of {value?.asOf?new Date(value.asOf).toLocaleString():'—'} · Read-only Paper data</p>
+  {rows.length?<div className="axiom-report-scroller"><table><thead><tr>{columns.map(c=><th key={c}>{c.replaceAll('_',' ')}</th>)}</tr></thead>
+   <tbody>{rows.map((r,i)=><tr key={i}>{columns.map(c=><td key={c}>{typeof r[c]==='object'?JSON.stringify(r[c]):String(r[c]??'—')}</td>)}</tr>)}</tbody></table></div>:<p>No records in the selected period.</p>}
+  <details><summary>View verified SQL</summary><pre>{value?.sql}</pre></details>
+  <small>{value?.note}</small>
+ </div>;
+}
+function ActionCard({item,onDecision,working}){
+ const [status,setStatus]=useState(item.status||'PENDING');
+ const preview=item.preview||{};
+ async function decide(decision){try{const result=await onDecision(item.id,decision);setStatus(result.status||'REJECTED')}catch(e){setStatus(e.message)}}
+ return <div className="axiom-action-card">
+  <strong>{preview.action||'Paper'} {preview.side||''} · {preview.marketTitle||item.marketId||''}</strong>
+  <p>{preview.stake?'Stake: $'+preview.stake+' · ':''}Mode: Paper only</p>
+  {preview.estimatedFill&&<p>Estimated: {JSON.stringify(preview.estimatedFill)}</p>}
+  <p>{preview.warning||'Live data and risk rules are checked again on approval.'}</p>
+  <small>Expires: {item.expiresAt?new Date(item.expiresAt).toLocaleTimeString():'—'}</small>
+  <p className="axiom-action-status">{status}</p>
+  {status==='PENDING'&&<div><button disabled={working} onClick={()=>decide('APPROVE')}>Approve Paper Action</button><button disabled={working} onClick={()=>decide('REJECT')}>Reject</button></div>}
+ </div>;
+}
+function ChatItem({item,onDecision,working}){
+ return <article className={'axiom-copilot-message '+item.role}>
+  <strong>{item.role==='user'?'You':'Axiom AI'}</strong>
+  <AxiomRichContent text={item.content||'Thinking…'}/>
+  {item.render_payload?.type==='analytics'&&<DataCard value={item.render_payload.data}/>}
+  {item.render_payload?.type==='action_proposal'&&<ActionCard item={item.render_payload.proposal} onDecision={onDecision} working={working}/>}
+  {Array.isArray(item.source_refs)&&item.source_refs.length>0&&<small>Sources: {item.source_refs.join(', ')}</small>}
+ </article>;
+}
 export default function AxiomCopilot(){
- const [open,setOpen]=useState(false),[settings,setSettings]=useState(false),[models,setModels]=useState([]),[model,setModel]=useState(''),[config,setConfig]=useState(null);
- const [messages,setMessages]=useState([{role:'assistant',content:'Welcome to Axiom AI. Ask about Trading concepts or using Axiom. This initial Copilot is educational and cannot execute trades.'}]),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [authorized,setAuthorized]=useState(false),[open,setOpen]=useState(false),[tab,setTab]=useState('chat');
+ const [context,setContext]=useState({tab:'overview',marketId:'',marketTitle:''});
+ const [settings,setSettings]=useState(null),[edit,setEdit]=useState(null),[models,setModels]=useState([]);
+ const [mode,setMode]=useState('fast'),[conversations,setConversations]=useState([]),[conversationId,setConversationId]=useState('');
+ const [messages,setMessages]=useState([]),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [action,setAction]=useState('BUY'),[side,setSide]=useState('YES'),[marketId,setMarketId]=useState(''),[stake,setStake]=useState('25');
  const abort=useRef(null),bottom=useRef(null);
- useEffect(()=>{if(!open)return;refresh()},[open]);
- useEffect(()=>{bottom.current?.scrollIntoView({block:'end'})},[messages]);
- async function refresh(){try{const [a,b]=await Promise.all([api('models'),api('config')]);const data=await a.json();setConfig(await b.json());const list=data.models||[];setModels(list);setModel(old=>list.includes(old)?old:list.find(x=>x.includes('e4b'))||list[0]||'');setError('')}catch(e){setError(e.message)}}
+ useEffect(()=>{
+  const auth=()=>fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>setAuthorized(!!d.authenticated)).catch(()=>setAuthorized(false));
+  auth();window.addEventListener('axiom:auth',auth);
+  const onContext=e=>{const next=e.detail||{};setContext(next);if(next.marketId)setMarketId(next.marketId)};
+  window.addEventListener('axiom:context',onContext);
+  return()=>{window.removeEventListener('axiom:auth',auth);window.removeEventListener('axiom:context',onContext)};
+ },[]);
+ const refresh=useCallback(async()=>{
+  const requests=await Promise.allSettled([call('config').then(r=>r.json()),call('models').then(r=>r.json()),call('conversations').then(r=>r.json())]);
+  if(requests[0].status==='fulfilled'){setSettings(requests[0].value);setEdit(requests[0].value)}
+  if(requests[1].status==='fulfilled')setModels(requests[1].value.models||[]);
+  if(requests[2].status==='fulfilled'){
+   const cs=requests[2].value.conversations||[];setConversations(cs);
+   if(!conversationId&&cs[0])setConversationId(cs[0].id);
+  }
+  const failure=requests.find(x=>x.status==='rejected');
+  setError(failure?failure.reason.message:'');
+ },[conversationId]);
+ useEffect(()=>{if(authorized&&open)refresh()},[authorized,open,refresh]);
+ useEffect(()=>{if(authorized&&open&&conversationId)loadChat(conversationId)},[authorized,open,conversationId]);
+ useEffect(()=>{if(tab==='chat')bottom.current?.scrollIntoView({block:'end'})},[messages,tab]);
+ async function loadChat(id){
+  try{const r=await call('conversations/'+id);setMessages((await r.json()).messages||[])}catch(e){setError(e.message)}
+ }
+ async function newConversation(){
+  const r=await call('conversations',{method:'POST',...jsonBody({title:'New conversation'})});const c=await r.json();
+  setConversations(old=>[c,...old]);setConversationId(c.id);setMessages([]);return c.id;
+ }
  async function send(value=draft){
-  const content=String(value).trim();if(!content||busy||!model)return;
-  const history=[...messages.filter(m=>m.content&&m.role!=='system').slice(-19),{role:'user',content}];
-  setDraft('');setBusy(true);setError('');setMessages(old=>[...old,{role:'user',content},{role:'assistant',content:''}]);
-  const controller=new AbortController();abort.current=controller;
-  let output='';
+  const question=String(value).trim();if(!question||busy)return;
+  setBusy(true);setError('');setDraft('');let id=conversationId;
   try{
-   const response=await api('chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,messages:history}),signal:controller.signal});
-   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
-   while(true){const {value:chunk,done}=await reader.read();if(done)break;buffer+=decoder.decode(chunk,{stream:true});let newline;
-    while((newline=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,newline);buffer=buffer.slice(newline+1);if(!line.trim())continue;let event;try{event=JSON.parse(line)}catch{continue}
-     if(event.type==='error')throw Error(event.message||'AI inference failed');
-     if(event.type==='delta'){output+=event.text||'';setMessages(old=>old.map((m,i)=>i===old.length-1?{...m,content:output}:m))}
+   if(!id)id=await newConversation();
+   setMessages(old=>[...old,{role:'user',content:question},{role:'assistant',content:''}]);
+   const controller=new AbortController();abort.current=controller;
+   const response=await call('chat',{method:'POST',...jsonBody({conversationId:id,question,model:mode,marketId:context.marketId||''}),signal:controller.signal});
+   const reader=response.body.getReader(),decoder=new TextDecoder();let pending='',text='';
+   while(true){
+    const {value:chunk,done}=await reader.read();if(done)break;
+    pending+=decoder.decode(chunk,{stream:true});
+    let pos;while((pos=pending.indexOf('\n'))>=0){
+     const line=pending.slice(0,pos);pending=pending.slice(pos+1);if(!line.trim())continue;
+     let event;try{event=JSON.parse(line)}catch{continue}
+     if(event.type==='delta'){text+=event.text||'';setMessages(old=>old.map((m,i)=>i===old.length-1?{...m,content:text}:m))}
+     if(event.type==='error')throw Error(event.message);
     }
    }
-  }catch(e){if(e.name!=='AbortError')setError(e.message)}finally{setBusy(false);abort.current=null}
+   await loadChat(id);
+  }catch(e){if(e.name!=='AbortError')setError(e.message)}
+  finally{setBusy(false);abort.current=null;refresh()}
  }
+ async function analytics(report){
+  setError('');setBusy(true);
+  const name=ANALYTICS.find(x=>x[0]===report)?.[1]||report;
+  let id=conversationId;
+  try{
+   if(!id)id=await newConversation();
+   const r=await call('analytics/ask',{method:'POST',...jsonBody({report,question:'Show '+name,conversationId:id})});
+   const data=await r.json();
+   setMessages(old=>[...old,{role:'user',content:'Show '+name},{role:'assistant',content:data.description,render_payload:{type:'analytics',data}}]);
+   setTab('chat');refresh();
+  }catch(e){setError(e.message)}finally{setBusy(false)}
+ }
+ async function prepare(){
+  setError('');setBusy(true);
+  try{
+   const r=await call('actions/prepare',{method:'POST',...jsonBody({marketId,action,side,stake:Number(stake),conversationId})});
+   const proposal=await r.json();
+   setMessages(old=>[...old,{role:'assistant',content:'Review this time-limited Paper Trading proposal:',render_payload:{type:'action_proposal',proposal}}]);
+   setTab('chat');
+  }catch(e){setError(e.message)}finally{setBusy(false)}
+ }
+ async function decide(id,decision){
+  const r=await call('actions/resolve',{method:'POST',...jsonBody({id,decision})});
+  const result=await r.json();setError('');
+  if(result.status==='EXECUTED')setMessages(old=>[...old,{role:'assistant',content:'Paper order executed through Axiom Risk Engine. Check Orders for the recorded result.'}]);
+  return result;
+ }
+ async function saveSettings(){
+  try{
+   const response=await call('config',{method:'PUT',...jsonBody(edit)});
+   const result=await response.json();setSettings(result);setEdit(result);setError('');
+   await refresh();
+  }catch(e){setError(e.message)}
+ }
+ async function deleteChat(){
+  if(!conversationId||!window.confirm('Delete this conversation and its messages?'))return;
+  try{
+   await call('conversations/'+conversationId,{method:'DELETE'});setConversationId('');setMessages([]);
+   const list=await call('conversations');setConversations((await list.json()).conversations||[]);
+  }catch(e){setError(e.message)}
+ }
+ function close(){abort.current?.abort();setOpen(false)}
+ if(!authorized)return null;
  return <>
-  <button className="axiom-copilot-launch" onClick={()=>setOpen(x=>!x)} aria-expanded={open}>{open?'Close AI':'✦ AI Copilot'}</button>
-  {open&&<aside className="axiom-copilot" aria-label="Axiom AI Copilot">
-   <header><strong>✦ Axiom AI</strong><small>Paper Trading · Educational</small><button onClick={()=>setSettings(x=>!x)}>⚙ Settings</button><button onClick={()=>{abort.current?.abort();setOpen(false)}}>✕</button></header>
-   {settings?<section className="axiom-copilot-settings"><h3>AI Adapter Settings</h3><p>Connection secrets and URL are configured on the Axiom server, not in the browser.</p><label>Provider: Ollama</label><label>AI Engine: {config?.engineUrl||'Disconnected'}</label><label htmlFor="axiom-model">Selected Model</label><select id="axiom-model" value={model} onChange={e=>setModel(e.target.value)}>{models.length?models.map(x=><option key={x}>{x}</option>):<option value="">No models discovered</option>}</select><button onClick={refresh}>Test connection / Refresh models</button><p>Model training, SQL Agent and Action Cards will be added in later phases.</p></section>
-   :<><section className="axiom-copilot-messages">{messages.map((m,i)=><article key={i} className={'axiom-copilot-message '+m.role}><strong>{m.role==='user'?'You':'Axiom AI'}</strong><TextView text={m.content||'Thinking…'}/></article>)}{messages.length===1&&<div className="axiom-copilot-starters">{starter.map(p=><button key={p} onClick={()=>send(p)} disabled={!model||busy}>{p}</button>)}</div>}<div ref={bottom}/></section><footer>{error&&<p role="alert">{error}</p>}<div><textarea aria-label="Chat message" value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={model?'Ask Axiom…':'Connect your Ollama server first'} rows={2}/><button onClick={()=>send()} disabled={!model||busy||!draft.trim()}>{busy?'Thinking…':'Send'}</button></div><small>{model||'No model'} · AI output may be incorrect. No execution privileges.</small></footer></>}
-  </aside>}
+ <button className="axiom-copilot-launch" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>{open?'Close AI':'✦ AI Copilot'}</button>
+ {open&&<aside className="axiom-copilot" aria-label="Axiom AI Copilot">
+  <header><strong>✦ Axiom AI</strong><small>Paper Mode</small><button onClick={()=>setTab('chat')}>Chat</button><button onClick={()=>setTab('insights')}>Tools</button><button onClick={()=>setTab('settings')}>⚙</button><button onClick={close}>✕</button></header>
+  {error&&<p className="axiom-ai-error" role="alert">{error}</p>}
+  {tab==='settings'&&<section className="axiom-copilot-settings">
+   <h3>AI Adapter Settings</h3><label>AI Engine URL</label><input value={edit?.engineUrl||''} onChange={e=>setEdit({...edit,engineUrl:e.target.value})} placeholder="http://192.168.1.100:8765"/>
+   <label>Fast model</label><select value={edit?.fastModel||''} onChange={e=>setEdit({...edit,fastModel:e.target.value})}>{[...new Set([edit?.fastModel,...models].filter(Boolean))].map(m=><option key={m}>{m}</option>)}</select>
+   <label>Deep model</label><select value={edit?.deepModel||''} onChange={e=>setEdit({...edit,deepModel:e.target.value})}>{[...new Set([edit?.deepModel,...models].filter(Boolean))].map(m=><option key={m}>{m}</option>)}</select>
+   <label>Teaching level</label><select value={edit?.teachingLevel||'beginner'} onChange={e=>setEdit({...edit,teachingLevel:e.target.value})}>{['beginner','intermediate','advanced'].map(x=><option key={x}>{x}</option>)}</select>
+   <label><input type="checkbox" checked={edit?.knowledgeEnabled||false} onChange={e=>setEdit({...edit,knowledgeEnabled:e.target.checked})}/> Enable educational retrieval</label>
+   <label><input type="checkbox" checked={edit?.analyticsEnabled||false} onChange={e=>setEdit({...edit,analyticsEnabled:e.target.checked})}/> Enable read-only analytics</label>
+   <p>Authentication token remains server-side in AI_SHARED_TOKEN.</p>
+   <button onClick={saveSettings}>Save Settings</button><button onClick={refresh}>Test connection / Discover models</button>
+   <small>Installed: {models.join(', ')||'No models found'}</small>
+  </section>}
+  {tab==='insights'&&<section className="axiom-copilot-settings">
+   <h3>Analytics & SQL Reports</h3><p>Reviewed SQL templates; no model-generated SQL runs on the database.</p>
+   {ANALYTICS.map(([id,title])=><button disabled={busy} key={id} onClick={()=>analytics(id)}>{title}</button>)}
+   <h3>Paper Trading Action Card</h3><p>Creates a preview and requires explicit approval. No AI-generated actions execute automatically.</p>
+   <label>Market ID</label><input value={marketId} onChange={e=>setMarketId(e.target.value)} placeholder="Select a market in the scanner"/>
+   <label>Action</label><select value={action} onChange={e=>setAction(e.target.value)}><option value="BUY">BUY</option><option value="CLOSE">CLOSE</option></select>
+   <label>Side</label><select value={side} onChange={e=>setSide(e.target.value)}><option>YES</option><option>NO</option></select>
+   {action==='BUY'&&<><label>Paper Stake USD</label><input type="number" value={stake} onChange={e=>setStake(e.target.value)} min="1" step=".01"/></>}
+   <button disabled={busy||!marketId} onClick={prepare}>Prepare Paper Proposal</button>
+  </section>}
+  {tab==='chat'&&<>
+   <div className="axiom-copilot-history"><select aria-label="Conversation" value={conversationId} onChange={e=>setConversationId(e.target.value)}><option value="">New conversation</option>{conversations.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select><button onClick={()=>{setConversationId('');setMessages([])}}>New</button><button onClick={deleteChat} disabled={!conversationId}>Delete</button></div>
+   <section className="axiom-copilot-messages">{messages.map((item,i)=><ChatItem key={item.id||i} item={item} onDecision={decide} working={busy}/>)}
+   {!messages.length&&<div className="axiom-copilot-starters">{(PROMPTS[context.tab]||PROMPTS.overview).map(p=><button key={p} onClick={()=>send(p)} disabled={busy}>{p}</button>)}</div>}
+   <div ref={bottom}/></section>
+   <footer><div><textarea aria-label="Chat message" rows={2} maxLength={8000} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder="Ask about Axiom, Polymarket or Trading concepts…"/><button onClick={()=>send()} disabled={busy||!draft.trim()}>{busy?'Working…':'Send'}</button></div><div className="axiom-ai-mode"><label>Model role: <select value={mode} onChange={e=>setMode(e.target.value)}><option value="fast">Fast · {settings?.fastModel||'Gemma'}</option><option value="deep">Deep · {settings?.deepModel||'Gemma'}</option></select></label>{busy&&<button onClick={()=>abort.current?.abort()}>Stop</button>}</div><small>AI can be wrong. No autonomous execution or guaranteed predictions.</small></footer>
+  </>}
+ </aside>}
  </>;
 }
