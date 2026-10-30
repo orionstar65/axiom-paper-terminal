@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import AxiomRichContent from './AxiomRichContent.jsx';
+import {Sparkles,X,MessageCircle,LayoutGrid,Settings2,Plus,Trash2,Send,ArrowUpRight,ArrowRight,BookOpen,ShieldCheck,Database,FlaskConical,Activity,Square,RefreshCw,GripVertical,ChevronDown} from 'lucide-react';
 
 async function call(path, options={}){
  const res=await fetch('/api/ai/'+path,{cache:'no-store',credentials:'same-origin',...options});
@@ -71,6 +72,7 @@ export default function AxiomCopilot(){
  const [messages,setMessages]=useState([]),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [action,setAction]=useState('BUY'),[side,setSide]=useState('YES'),[marketId,setMarketId]=useState(''),[stake,setStake]=useState('25');
  const [researchStatus,setResearchStatus]=useState(null),[alerts,setAlerts]=useState([]),[horizon,setHorizon]=useState('8');
+ const [toolSection,setToolSection]=useState('analytics'),[panelWidth,setPanelWidth]=useState(420);
  const abort=useRef(null),bottom=useRef(null),initialChatLoaded=useRef(false);
  useEffect(()=>{
   const auth=()=>fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>setAuthorized(!!d.authenticated)).catch(()=>setAuthorized(false));
@@ -79,6 +81,48 @@ export default function AxiomCopilot(){
   window.addEventListener('axiom:context',onContext);
   return()=>{window.removeEventListener('axiom:auth',auth);window.removeEventListener('axiom:context',onContext)};
  },[]);
+ useEffect(()=>{
+  try{
+   const stored=Number(localStorage.getItem('axiom.ai.panelWidth'));
+   if(Number.isFinite(stored)&&stored>=350&&stored<=600)setPanelWidth(stored);
+  }catch{}
+ },[]);
+ useEffect(()=>{
+  document.documentElement.style.setProperty('--axiom-copilot-width',panelWidth+'px');
+ },[panelWidth]);
+ useEffect(()=>{
+  document.documentElement.classList.toggle('axiom-ai-open',authorized&&open);
+  return()=>document.documentElement.classList.remove('axiom-ai-open');
+ },[authorized,open]);
+ useEffect(()=>{
+  const toggle=()=>setOpen(current=>!current);
+  const onKeyDown=e=>{if(e.key==='Escape')setOpen(false)};
+  window.addEventListener('axiom:toggle-ai',toggle);
+  window.addEventListener('keydown',onKeyDown);
+  return()=>{
+   window.removeEventListener('axiom:toggle-ai',toggle);
+   window.removeEventListener('keydown',onKeyDown);
+  };
+ },[]);
+ const changePanelWidth=(width,persist=false)=>{
+  const next=Math.max(350,Math.min(600,Math.round(width)));
+  setPanelWidth(next);
+  if(persist){try{localStorage.setItem('axiom.ai.panelWidth',String(next))}catch{}}
+ };
+ function beginResize(event){
+  if(window.innerWidth<1480)return;
+  event.preventDefault();
+  const onMove=e=>changePanelWidth(window.innerWidth-e.clientX);
+  const cleanup=()=>{
+   window.removeEventListener('pointermove',onMove);
+   window.removeEventListener('pointerup',onUp);
+   window.removeEventListener('pointercancel',cleanup);
+  };
+  const onUp=e=>{changePanelWidth(window.innerWidth-e.clientX,true);cleanup()};
+  window.addEventListener('pointermove',onMove);
+  window.addEventListener('pointerup',onUp,{once:true});
+  window.addEventListener('pointercancel',cleanup,{once:true});
+ }
  const refresh=useCallback(async()=>{
   const requests=await Promise.allSettled([call('config').then(r=>r.json()),call('models').then(r=>r.json()),call('conversations').then(r=>r.json())]);
   if(requests[0].status==='fulfilled'){setSettings(requests[0].value);setEdit(requests[0].value)}
@@ -198,7 +242,7 @@ export default function AxiomCopilot(){
   {!open&&<button className="axiom-copilot-launch" type="button" onClick={()=>setOpen(true)} aria-label="Open Axiom AI Copilot"><Sparkles size={17}/><span>Ask AI</span></button>}
   {open&&<button className="axiom-ai-scrim" type="button" aria-label="Close AI panel" onClick={close}/>}
   {open&&<aside className="axiom-copilot" aria-label="Axiom AI Copilot">
-   <div className="axiom-ai-resizer" role="separator" aria-orientation="vertical" aria-label="Resize AI panel" onPointerDown={beginResize}><GripVertical size={13}/></div>
+   <div className="axiom-ai-resizer" role="separator" aria-orientation="vertical" aria-label="Resize AI panel" aria-valuenow={panelWidth} aria-valuemin={350} aria-valuemax={600} tabIndex={0} onPointerDown={beginResize} onKeyDown={e=>{if(e.key==="ArrowLeft"){e.preventDefault();changePanelWidth(panelWidth+20,true)}else if(e.key==="ArrowRight"){e.preventDefault();changePanelWidth(panelWidth-20,true)}}}><GripVertical size={13}/></div>
    <header className="axiom-copilot-header">
     <div className="axiom-ai-brand-icon"><Sparkles size={18}/></div>
     <div className="axiom-ai-brand-copy"><strong>Axiom Copilot</strong><span>Learn · Analyze · Paper trade</span></div>
