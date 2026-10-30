@@ -1,0 +1,12 @@
+# Linux GPU/Ollama host: network_mode host allows access to Ollama's existing 127.0.0.1:11434.
+# Firewall TCP 8765 to the Axiom application host only. Never expose to WAN.
+services:
+  ai-engine:
+    build:
+      context: ../..
+      dockerfile: apps/ai-engine/Dockerfile
+    network_mode: host
+    environment:
+      AI_SHARED_TOKEN: ${AI_SHARED_TOKEN:?Set AI_SHARED_TOKEN}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://127.0.0.1:11434}
+    restart: unless-stopped
