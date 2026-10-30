@@ -70,6 +70,51 @@ async function handler(req){
   if(path==='actions/resolve'&&method==='POST'){
    const b=await parseBody(req);return json(await resolvePaperAction(String(b.id||''),String(b.decision||'')));
   }
+  if(path==='predictions/health'&&method==='GET'){
+   const settings=await readSettings();
+   return json(await (await callEngine(settings,'/v1/predictions/health',{signal:AbortSignal.timeout(12000)})).json());
+  }
+  if(path==='predictions/evaluate'&&method==='POST'){
+   const body=await parseBody(req);
+   const marketId=String(body.marketId||'');
+   if(!/^[0-9]{1,32}$/.test(marketId))return json({error:'Select a valid Polymarket market ID'},400);
+   const observed=await query("SELECT h.*,m.end_date,m.title FROM market_book_history h JOIN markets m ON m.id=h.market_id WHERE h.market_id=$1 AND h.side='YES' ORDER BY h.fetched_at DESC LIMIT 1",[marketId]);
+   const row=observed.rows[0];if(!row)return json({error:'No historical YES Order Book snapshot found'},409);
+   const age=Date.now()-new Date(row.fetched_at).getTime(),hours=(new Date(row.end_date).getTime()-Date.now())/3600000;
+   if(age>600000||age<0||hours<=24)return json({error:'Recent YES snapshot required and market must remain open at least 24 hours'},409);
+   const bid=Number(row.best_bid),ask=Number(row.best_ask);
+   const values=[bid,ask,row.volume24h,row.liquidity,row.bid_depth_usd,row.ask_depth_usd].map(Number);
+   if(!values.every(Number.isFinite)||bid<=0||ask>=1||ask<=bid)return json({error:'Snapshot is incomplete or invalid'},409);
+   const features={yes_mid:(bid+ask)/2,spread:ask-bid,volume24h:Number(row.volume24h),
+    liquidity:Number(row.liquidity),hours_to_close:hours,bid_depth:Number(row.bid_depth_usd),
+    ask_depth:Number(row.ask_depth_usd)};
+   const settings=await readSettings();
+   const output=await (await callEngine(settings,'/v1/predictions/event',{method:'POST',body:{features}})).json();
+   if(Number.isFinite(output.fairYes)&&output.fairYes>0&&output.fairYes<1){
+    await query("INSERT INTO ai_prediction_audit(market_id,fair_yes,model_id,model_version,status,evidence) VALUES($1,$2,$3,$4,'RESEARCH',$5::jsonb)",
+      [marketId,output.fairYes,'LightGBM',String(output.modelVersion||'unknown'),JSON.stringify({snapshotAt:row.fetched_at,features,metrics:output.metrics||{}})]);
+   }
+   return json({marketId,marketTitle:row.title,snapshotAt:row.fetched_at,prediction:output,features,
+     note:'Research only: these probabilities may be wrong and cannot authorize an order.'});
+  }
+  if(path==='predictions/history'&&method==='GET'){
+   const rows=await query("SELECT id,market_id,fair_yes::float8,model_id,model_version,status,observed_at FROM ai_prediction_audit ORDER BY observed_at DESC LIMIT 50");
+   return json({records:rows.rows});
+  }
+  if(path==='forecasts/timeseries'&&method==='POST'){
+   const body=await parseBody(req);
+   const marketId=String(body.marketId||'');
+   if(!/^[0-9]{1,32}$/.test(marketId))return json({error:'Invalid market ID'},400);
+   const r=await query("SELECT ((best_bid+best_ask)/2)::float8 AS price,fetched_at FROM (SELECT best_bid,best_ask,fetched_at FROM market_book_history WHERE market_id=$1 AND side='YES' AND best_ask>best_bid AND best_bid>0 AND best_ask<1 ORDER BY fetched_at DESC LIMIT 512) s ORDER BY fetched_at ASC",[marketId]);
+   if(r.rows.length<32)return json({error:'At least 32 historical snapshots required'},409);
+   const settings=await readSettings();
+   const response=await callEngine(settings,'/v1/forecasts/timeseries',{method:'POST',body:{history:r.rows.map(x=>x.price),horizon:Math.min(32,Math.max(1,Math.round(Number(body.horizon)||8)))}});
+   return json({marketId,observations:r.rows.length,result:await response.json()});
+  }
+  if(path==='monitor/alerts'&&method==='GET'){
+   const events=await query("SELECT message,metadata,created_at FROM activity WHERE account_id=1 AND kind='monitor' ORDER BY created_at DESC LIMIT 30");
+   return json({alerts:events.rows,advisoryOnly:true});
+  }
   if(path==='models'&&method==='GET'||path==='capabilities'&&method==='GET'||path==='knowledge'&&method==='GET'){
    const settings=await readSettings();
    const q=path==='knowledge'?new URL(req.url).searchParams.get('q')||'':'';

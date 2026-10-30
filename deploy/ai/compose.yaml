@@ -5,8 +5,15 @@ services:
     build:
       context: ../..
       dockerfile: apps/ai-engine/Dockerfile
+      args:
+        AI_INSTALL_ML: ${AI_INSTALL_ML:-1}
+        AI_INSTALL_CHRONOS: ${AI_INSTALL_CHRONOS:-0}
     network_mode: host
     environment:
       AI_SHARED_TOKEN: ${AI_SHARED_TOKEN:?Set AI_SHARED_TOKEN}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://127.0.0.1:11434}
+      AXIOM_MODEL_PATH: /models/axiom-lightgbm.joblib
+      CHRONOS_MODEL_PATH: ${CHRONOS_MODEL_PATH:-}
+    volumes:
+      - ${AI_MODEL_DIR:-../../models}:/models:ro
     restart: unless-stopped

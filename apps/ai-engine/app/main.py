@@ -10,6 +10,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from .knowledge import search_knowledge
+from .predictor import model_state, event_prediction
 
 app = FastAPI(title="Axiom AI Engine", version="0.1.0", docs_url=None, redoc_url=None)
 BASE_INSTRUCTION = """You are Axiom's educational Paper Trading Copilot.
@@ -46,7 +47,7 @@ async def health():
 @app.get("/v1/capabilities", dependencies=[Depends(authorize)])
 async def capabilities():
     return {"chat": True, "modelDiscovery": True, "knowledgeSearch": True,
-            "trainedPrediction": False, "sqlAgent": False, "tradeExecution": False}
+            "trainedPrediction": model_state()["ready"], "chronosConfigured": bool(os.getenv("CHRONOS_MODEL_PATH")), "sqlAgent": False, "tradeExecution": False}
 
 @app.get("/v1/models", dependencies=[Depends(authorize)])
 async def models():
@@ -106,3 +107,34 @@ async def chat_stream(request: ChatRequest):
 
     return StreamingResponse(generate(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+class EventPredictionRequest(BaseModel):
+    features: dict[str, float]
+
+class TimeseriesRequest(BaseModel):
+    history: list[float] = Field(min_length=32, max_length=2048)
+    horizon: int = Field(ge=1, le=64)
+
+@app.get("/v1/predictions/health", dependencies=[Depends(authorize)])
+async def prediction_health():
+    return model_state()
+
+@app.post("/v1/predictions/event", dependencies=[Depends(authorize)])
+async def predict_event(request: EventPredictionRequest):
+    try:
+        return event_prediction(request.features)
+    except (RuntimeError, ImportError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+@app.post("/v1/forecasts/timeseries", dependencies=[Depends(authorize)])
+async def forecast_timeseries(request: TimeseriesRequest):
+    try:
+        from .chronos_service import forecast
+        return forecast(request.history, request.horizon)
+    except (RuntimeError, ImportError, ModuleNotFoundError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
