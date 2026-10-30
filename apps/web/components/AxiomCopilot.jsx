@@ -130,7 +130,7 @@ export default function AxiomCopilot(){
    if(!id)id=await newConversation();
    const r=await call('analytics/ask',{method:'POST',...jsonBody({question,conversationId:id})});
    const data=await r.json();
-   setMessages(old=>[...old,{role:'user',content:question},{role:'assistant',content:data.description,render_payload:{type:'analytics',data}}]);
+   setMessages(old=>[...old,{role:'user',content:question},{role:'assistant',content:data.explanation||data.description,render_payload:{type:'analytics',data}}]);
    setTab('chat');refresh();
   }catch(e){setError(e.message)}finally{setBusy(false)}
  }
@@ -159,7 +159,7 @@ export default function AxiomCopilot(){
    if(!id)id=await newConversation();
    const r=await call('analytics/ask',{method:'POST',...jsonBody({report,question:'Show '+name,conversationId:id})});
    const data=await r.json();
-   setMessages(old=>[...old,{role:'user',content:'Show '+name},{role:'assistant',content:data.description,render_payload:{type:'analytics',data}}]);
+   setMessages(old=>[...old,{role:'user',content:'Show '+name},{role:'assistant',content:data.explanation||data.description,render_payload:{type:'analytics',data}}]);
    setTab('chat');refresh();
   }catch(e){setError(e.message)}finally{setBusy(false)}
  }

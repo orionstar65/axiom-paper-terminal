@@ -50,11 +50,29 @@ async function handler(req){
   if(path==='analytics/ask'&&method==='POST'){
    const settings=await readSettings();if(!settings.analyticsEnabled)return json({error:'Analytics disabled'},403);
    const body=await parseBody(req);
-   const report=body.report===undefined?chooseReport(String(body.question||'')):String(body.report);
+   const question=String(body.question||'Show my Axiom Paper Trading metrics').slice(0,800);
+   let report=body.report===undefined?chooseReport(question):String(body.report);
+   let selectedBy='reviewed deterministic routing';
+   if(body.report===undefined&&question.length>=3){
+    try{
+     const plan=await (await callEngine(settings,'/v1/analytics/plan',{method:'POST',
+      body:{question,model:settings.fastModel},signal:AbortSignal.timeout(25000)})).json();
+     if(reportNames.includes(plan.report)){report=plan.report;selectedBy='Gemma selected approved report'}
+    }catch{/* Fall back to deterministic report selection. */}
+   }
    const result=await runReport(report);
+   let explanation=result.description+'; '+result.rows.length+' rows returned. Inspect the exact SQL and timestamps below.';
+   try{
+    const review=await (await callEngine(settings,'/v1/analytics/explain',{method:'POST',
+      body:{question,model:settings.fastModel,description:result.description,rows:result.rows.slice(0,25)},
+      signal:AbortSignal.timeout(30000)})).json();
+    if(typeof review.explanation==='string'&&review.explanation.trim())explanation=review.explanation.slice(0,6000);
+   }catch{/* Verified rows and SQL always remain available without AI. */}
+   result.explanation=explanation;
+   result.plan={report,selectedBy};
    if(validId(body.conversationId)){
     await addMessage(body.conversationId,'user',String(body.question||'Show '+report).slice(0,8000));
-    await addMessage(body.conversationId,'assistant',result.description+' (verified read-only analytics)', '', [],{type:'analytics',data:result});
+    await addMessage(body.conversationId,'assistant',result.explanation, '', [],{type:'analytics',data:result});
    }
    return json(result);
   }
