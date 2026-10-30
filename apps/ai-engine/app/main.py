@@ -138,3 +138,49 @@ async def forecast_timeseries(request: TimeseriesRequest):
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class AnalyticsPlanRequest(BaseModel):
+    model: str = Field(pattern=r"^[A-Za-z0-9_./:-]{1,128}$")
+    question: str = Field(min_length=3, max_length=800)
+
+class AnalyticsExplanationRequest(BaseModel):
+    model: str = Field(pattern=r"^[A-Za-z0-9_./:-]{1,128}$")
+    question: str = Field(min_length=3, max_length=800)
+    description: str = Field(max_length=200)
+    rows: list[dict] = Field(max_length=40)
+
+async def complete_json(model: str, messages: list, schema: dict):
+    async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=5.0),follow_redirects=False) as client:
+        response=await client.post(ollama_url()+"/api/chat",json={
+            "model":model,"stream":False,"format":schema,"messages":messages,"options":{"num_predict":500}})
+        response.raise_for_status()
+        return json.loads(response.json()["message"]["content"])
+
+@app.post("/v1/analytics/plan",dependencies=[Depends(authorize)])
+async def analytics_plan(request: AnalyticsPlanRequest):
+    names=["overview","pnl_by_category","recent_orders","open_positions","daily_pnl","risk"]
+    schema={"type":"object","properties":{"report":{"type":"string","enum":names}},
+            "required":["report"],"additionalProperties":False}
+    messages=[{"role":"system","content":"Select exactly one authorized report for the user's Axiom Paper Trading question. No SQL generation or data access is allowed. Reports: overview = account cash, positions, equity; pnl_by_category = realized wins/losses by category; recent_orders = trade history; open_positions = current holdings; daily_pnl = realized P&L by UTC day; risk = Risk settings. Output JSON only."},
+             {"role":"user","content":request.question}]
+    try:
+        plan=await complete_json(request.model,messages,schema)
+        if plan.get("report") not in names:raise ValueError("Invalid analytics plan")
+        return {"report":plan["report"],"modelSelected":True,"allowedReports":names}
+    except (httpx.HTTPError,ValueError,KeyError) as exc:
+        raise HTTPException(status_code=502,detail="Analytics planner unavailable") from exc
+
+@app.post("/v1/analytics/explain",dependencies=[Depends(authorize)])
+async def analytics_explain(request: AnalyticsExplanationRequest):
+    system="Explain the verified read-only Axiom Paper Trading data in plain language, with uncertainty and timestamps. NEVER invent numbers, causes, trades, or external news. It is not a trade recommendation."
+    payload=json.dumps({"question":request.question,"description":request.description,"rows":request.rows[:25]},default=str)[:13000]
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(45.0,connect=5.0),follow_redirects=False) as client:
+            response=await client.post(ollama_url()+"/api/chat",json={"model":request.model,"stream":False,
+             "messages":[{"role":"system","content":system},{"role":"user","content":payload}],
+             "options":{"num_predict":550}})
+            response.raise_for_status()
+            return {"explanation":str(response.json()["message"]["content"])[:6000],"model":request.model}
+    except (httpx.HTTPError,ValueError,KeyError) as exc:
+        raise HTTPException(status_code=502,detail="Analytics explanation unavailable") from exc
