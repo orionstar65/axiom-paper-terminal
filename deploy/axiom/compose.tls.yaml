@@ -1,0 +1,17 @@
+# LAN TLS overlay; use alongside root compose.yaml
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "${TLS_BIND_IP:-0.0.0.0}:8443:443"
+    volumes:
+      - ./deploy/axiom/Caddyfile:/etc/caddy/Caddyfile:ro
+      - axiom_caddy_data:/data
+      - axiom_caddy_config:/config
+    depends_on:
+      web:
+        condition: service_started
+    restart: unless-stopped
+volumes:
+  axiom_caddy_data:
+  axiom_caddy_config:

@@ -1,0 +1,10 @@
+https://axiom.lan {
+ tls internal
+ encode zstd gzip
+ reverse_proxy web:3000
+ header {
+  X-Content-Type-Options nosniff
+  Referrer-Policy no-referrer
+  X-Frame-Options DENY
+ }
+}
