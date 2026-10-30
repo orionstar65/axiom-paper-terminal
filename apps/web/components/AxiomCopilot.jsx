@@ -71,7 +71,7 @@ export default function AxiomCopilot(){
  const [messages,setMessages]=useState([]),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [action,setAction]=useState('BUY'),[side,setSide]=useState('YES'),[marketId,setMarketId]=useState(''),[stake,setStake]=useState('25');
  const [researchStatus,setResearchStatus]=useState(null),[alerts,setAlerts]=useState([]),[horizon,setHorizon]=useState('8');
- const abort=useRef(null),bottom=useRef(null);
+ const abort=useRef(null),bottom=useRef(null),initialChatLoaded=useRef(false);
  useEffect(()=>{
   const auth=()=>fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>setAuthorized(!!d.authenticated)).catch(()=>setAuthorized(false));
   auth();window.addEventListener('axiom:auth',auth);
@@ -85,13 +85,13 @@ export default function AxiomCopilot(){
   if(requests[1].status==='fulfilled')setModels(requests[1].value.models||[]);
   if(requests[2].status==='fulfilled'){
    const cs=requests[2].value.conversations||[];setConversations(cs);
-   if(!conversationId&&cs[0])setConversationId(cs[0].id);
+   if(!initialChatLoaded.current){initialChatLoaded.current=true;if(!conversationId&&cs[0])setConversationId(cs[0].id)}
   }
   const failure=requests.find(x=>x.status==='rejected');
   setError(failure?failure.reason.message:'');
  },[conversationId]);
  useEffect(()=>{if(authorized&&open)refresh()},[authorized,open,refresh]);
- useEffect(()=>{if(authorized&&open&&conversationId)loadChat(conversationId)},[authorized,open,conversationId]);
+ useEffect(()=>{if(authorized&&open&&conversationId&&!busy)loadChat(conversationId)},[authorized,open,conversationId,busy]);
  useEffect(()=>{if(tab==='chat')bottom.current?.scrollIntoView({block:'end'})},[messages,tab]);
  async function loadChat(id){
   try{const r=await call('conversations/'+id);setMessages((await r.json()).messages||[])}catch(e){setError(e.message)}
