@@ -72,7 +72,8 @@ export default function AxiomCopilot(){
  const [messages,setMessages]=useState([]),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [action,setAction]=useState('BUY'),[side,setSide]=useState('YES'),[marketId,setMarketId]=useState(''),[stake,setStake]=useState('25');
  const [researchStatus,setResearchStatus]=useState(null),[alerts,setAlerts]=useState([]),[horizon,setHorizon]=useState('8');
- const [toolSection,setToolSection]=useState('analytics'),[panelWidth,setPanelWidth]=useState(420);
+ const [toolSection,setToolSection]=useState('analytics');
+ const [panelWidth,setPanelWidth]=useState(420);
  const abort=useRef(null),bottom=useRef(null),initialChatLoaded=useRef(false);
  useEffect(()=>{
   const auth=()=>fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>setAuthorized(!!d.authenticated)).catch(()=>setAuthorized(false));
