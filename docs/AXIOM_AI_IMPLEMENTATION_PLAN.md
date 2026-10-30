@@ -53,3 +53,9 @@ Security: AI_SHARED_TOKEN is only in environment variables on both servers. /api
 ## Operations
 
 Follow runbooks/09-lan-ai.md. In initial rollout, leave bot disabled, test paper mode and inspect connection diagnostics. Next merge requires review and CI; no live order path is introduced.
+
+## Phase 1 baseline delivery clarification (2026-10-29)
+
+Implemented in branch: FastAPI AI Engine with shared-token auth, Ollama model listing and NDJSON chat, a tiny Markdown keyword knowledge retrieval baseline, Docker Compose deployment, authenticated Axiom proxy, collapsible browser Copilot, model selection, AI settings view, and separate host port bindings.
+
+The initial chat viewer displays Markdown source as **plain text**, preserving content safely. Full Markdown formatting, Mermaid diagrams, persistence of conversations, browser-editable AI server configuration, knowledge embeddings, SQL-RAG, typed interactive Action Cards, predictive models and trained signals are **not implemented** yet. The AI server URL/token are set by the operator in server environment configuration, not a browser field. Tests and live GPU connectivity must be verified after deployment; a commit does not prove successful end-to-end operation.
